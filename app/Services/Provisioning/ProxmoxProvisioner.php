@@ -21,8 +21,12 @@ use Illuminate\Support\Str;
  */
 class ProxmoxProvisioner implements Provisioner
 {
-    /** Seconds to follow a task inside one request or job. */
-    private const WAIT = 45;
+    /**
+     * Seconds to follow a task inside one request or job. Two of them (copy
+     * and start) stay under the 75 seconds of FulfilOrderItem; a longer task
+     * is picked up by the next attempt.
+     */
+    private const WAIT = 25;
 
     private readonly ProxmoxClient $client;
 
