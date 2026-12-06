@@ -87,7 +87,7 @@ class HomeTest extends TestCase
 
         $this->get(route('home', ['category' => 'vps']))->assertInertia(fn ($page) => $page
             ->where('category', 'vps')
-            ->where('plans.0.category', 'wordpress')->where('plans.0.is_featured', true)
+            ->where('plans.0.category', 'vps')->where('plans.1.category', 'wordpress')->where('plans.1.is_featured', true)
             ->where('store_categories', [
                 PlanCategory::WordPress->toArray(),
                 PlanCategory::Vps->toArray(),
