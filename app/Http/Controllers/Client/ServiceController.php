@@ -48,6 +48,8 @@ class ServiceController extends Controller
                 'suspend_reason' => $service->status === ServiceStatus::Suspended ? $service->suspend_reason : null,
                 'delete_after' => $service->status === ServiceStatus::Terminated ? $service->delete_after?->toIso8601String() : null,
             ],
+            'renewal' => $this->renewal($request, $manager->openRenewal($service)),
+            'is_suspended_for_payment' => $service->status === ServiceStatus::Suspended && $service->suspended_for_invoice_id !== null,
             'open_upgrade' => $canChange ? $this->openUpgrade($request, $manager->openUpgrade($service)) : null,
             'upgrades' => $upgrader->options($service)->map(fn (array $option) => [
                 ...$option['plan']->only(['id', 'name', 'description']),
@@ -113,6 +115,21 @@ class ServiceController extends Controller
     private function limits(?ServerPackage $package): ?array
     {
         return $package?->only(['storage_mb', 'websites', 'databases', 'mailboxes', 'bandwidth_gb']);
+    }
+
+    /** @return array<string, mixed>|null the unpaid invoice of the next cycle */
+    private function renewal(Request $request, ?OrderItem $item): ?array
+    {
+        $invoice = $item === null ? null : $request->user()->invoices()->where('order_id', $item->order_id)->where('status', InvoiceStatus::Unpaid)->first();
+
+        return $invoice === null ? null : [
+            'id' => $invoice->id,
+            'number' => $invoice->number,
+            'balance' => $invoice->balance(),
+            'currency' => $invoice->currency,
+            'due_at' => $invoice->due_at?->toIso8601String(),
+            'is_overdue' => $invoice->due_at?->isPast() ?? false,
+        ];
     }
 
     /** @return array{plan_name: string, unpaid_invoice: int|null}|null */

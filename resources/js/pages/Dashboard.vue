@@ -2,6 +2,7 @@
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import {
     ArrowRight,
+    Ban,
     ChevronRight,
     Clock,
     Globe,
@@ -37,6 +38,7 @@ const props = defineProps<{
     staff: {
         review: number;
         attention: number;
+        terminate: number;
         domains: number;
         overdue: number;
         servers: number;
@@ -98,6 +100,12 @@ const staffTiles = computed(() =>
                   href: adminServices({ query: { filter: 'attention' } }),
               },
               {
+                  label: 'Hosting to terminate',
+                  count: props.staff.terminate,
+                  icon: Ban,
+                  href: adminServices({ query: { filter: 'terminate' } }),
+              },
+              {
                   label: 'Domains to do',
                   count: props.staff.domains,
                   icon: Globe,
@@ -135,12 +143,8 @@ const staffTiles = computed(() =>
 
         <section v-if="staff" aria-labelledby="staff-title">
             <h2 id="staff-title" class="mb-3 font-medium">For the staff</h2>
-            <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                <li
-                    v-for="tile in staffTiles"
-                    :key="tile.label"
-                    class="last:col-span-2 sm:last:col-span-1"
-                >
+            <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                <li v-for="tile in staffTiles" :key="tile.label">
                     <Link
                         :href="tile.href"
                         class="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs transition-colors outline-none hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"

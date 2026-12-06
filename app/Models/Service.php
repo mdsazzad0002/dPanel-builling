@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Enums\BillingCycle;
 use App\Enums\Currency;
+use App\Enums\InvoiceStatus;
 use App\Enums\ServiceStatus;
+use App\Support\Automation;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,12 +33,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $suspend_reason
  * @property CarbonImmutable|null $activated_at
  * @property CarbonImmutable|null $next_due_at
+ * @property int|null $suspended_for_invoice_id suspended because this invoice was not paid
+ * @property-read Invoice|null $suspendedFor
  * @property CarbonImmutable|null $delete_after
  * @property CarbonImmutable $created_at
  * @property-read User $user
  * @property-read Server|null $server
  */
-#[Fillable(['plan_id', 'server_id', 'external_id', 'panel_user_id', 'plan_name', 'package_slug', 'cycle', 'currency', 'amount', 'status', 'suspend_reason', 'activated_at', 'next_due_at', 'delete_after'])]
+#[Fillable(['plan_id', 'server_id', 'external_id', 'panel_user_id', 'plan_name', 'package_slug', 'cycle', 'currency', 'amount', 'status', 'suspend_reason', 'suspended_for_invoice_id', 'activated_at', 'next_due_at', 'delete_after'])]
 class Service extends Model
 {
     /** dPanel deletes once a day, so the email is free a little after `delete_after`. */
@@ -81,6 +85,12 @@ class Service extends Model
         return $this->hasMany(ServiceEvent::class);
     }
 
+    /** @return BelongsTo<Invoice, $this> the unpaid invoice it is suspended for */
+    public function suspendedFor(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class, 'suspended_for_invoice_id');
+    }
+
     /** Terminated, and dPanel still keeps the data. */
     public function canBeRestored(): bool
     {
@@ -96,6 +106,17 @@ class Service extends Model
     public static function needingAttention(Builder $query): void
     {
         $query->where('status', '!=', ServiceStatus::Terminated)->whereHas('orderItems', OrderItem::withProblem(...));
+    }
+
+    /**
+     * Suspended so long for an unpaid invoice that the staff should decide to terminate it.
+     *
+     * @param  Builder<covariant self>  $query
+     */
+    public static function toTerminate(Builder $query): void
+    {
+        $query->where('status', ServiceStatus::Suspended)->whereHas('suspendedFor', fn (Builder $query) => $query
+            ->where('status', InvoiceStatus::Unpaid)->where('due_at', '<=', now()->subDays(Automation::terminateDays())));
     }
 
     /**

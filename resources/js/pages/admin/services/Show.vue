@@ -105,6 +105,7 @@ const actionLabels: Record<string, string> = {
     terminated: 'Terminated',
     plan_changed: 'Plan changed',
     upgraded: 'Upgraded',
+    renewed: 'Renewed',
 };
 
 const control =

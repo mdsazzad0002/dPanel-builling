@@ -34,10 +34,11 @@ class ServiceController extends Controller
     {
         $filter = $request->string('filter')->toString();
         $search = $request->string('search')->trim()->toString();
-        $filters = ['attention', ...array_column(ServiceStatus::cases(), 'value')];
+        $filters = ['attention', 'terminate', ...array_column(ServiceStatus::cases(), 'value')];
 
         $services = Service::query()->with(['user', 'server'])->withExists(['orderItems as has_problem' => OrderItem::withProblem(...)])
             ->when($filter === 'attention', Service::needingAttention(...))
+            ->when($filter === 'terminate', Service::toTerminate(...))
             ->when(ServiceStatus::tryFrom($filter), fn (Builder $query, ServiceStatus $status) => $query->where('status', $status))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $like = '%'.addcslashes($search, '%_\\').'%';
@@ -57,6 +58,7 @@ class ServiceController extends Controller
             'filters' => $filters,
             'search' => $search,
             'attention_count' => Service::query()->tap(Service::needingAttention(...))->count(),
+            'terminate_count' => Service::query()->tap(Service::toTerminate(...))->count(),
         ]);
     }
 

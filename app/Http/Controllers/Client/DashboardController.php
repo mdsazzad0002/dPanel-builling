@@ -59,6 +59,7 @@ class DashboardController extends Controller
         return [
             'review' => Invoice::query()->whereHas('payments', fn (Builder $query) => $query->where('status', PaymentStatus::Review))->count(),
             'attention' => Service::query()->tap(Service::needingAttention(...))->count(),
+            'terminate' => Service::query()->tap(Service::toTerminate(...))->count(),
             'domains' => Domain::query()->tap(Domain::needingAttention(...))->count(),
             'overdue' => Invoice::query()->where('status', InvoiceStatus::Unpaid)->where('due_at', '<', now())->count(),
             // A server that is switched off is not checked, so its status is old.

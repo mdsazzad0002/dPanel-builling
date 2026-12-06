@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    CalendarClock,
     CreditCard,
     Globe,
     GlobeLock,
     HardDrive,
     KeyRound,
     LayoutGrid,
+    Mail,
     Package,
     ReceiptText,
     Server,
@@ -29,10 +31,12 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { edit as loginSettings } from '@/routes/admin/login-settings';
+import { edit as automation } from '@/routes/admin/automation';
 import { edit as billingSettings } from '@/routes/admin/billing';
 import { index as coupons } from '@/routes/admin/coupons';
 import { edit as domainSettings } from '@/routes/admin/domain-settings';
 import { index as adminDomains } from '@/routes/admin/domains';
+import { index as emails } from '@/routes/admin/emails';
 import { index as adminInvoices } from '@/routes/admin/invoices';
 import { index as plans } from '@/routes/admin/plans';
 import { index as servers } from '@/routes/admin/servers';
@@ -70,6 +74,8 @@ const adminNavItems: NavItem[] = [
         icon: CreditCard,
     },
     { title: 'Domain settings', href: domainSettings(), icon: GlobeLock },
+    { title: 'Automation', href: automation(), icon: CalendarClock },
+    { title: 'Emails', href: emails(), icon: Mail },
     { title: 'System settings', href: systemSettings(), icon: Settings },
 ];
 

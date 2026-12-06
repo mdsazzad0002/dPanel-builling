@@ -12,6 +12,11 @@ account তৈরি, suspend, restore, upgrade, terminate ও dPanel-এ এক
 dPanel server দিয়ে এখনো চালানো হয়নি। Live server-এ cron, queue worker, mail ও credential
 বসানো বাকি।
 
+Phase 5 (domain, registrar, DNS editor) ও Phase 6-এর code হয়েছে: due-র আগে নিজে থেকে
+renewal invoice, reminder, বকেয়া hosting suspend ও payment-এ আবার চালু, terminate-এর
+তালিকা (admin নিশ্চিত করলে তবেই), domain auto-renew, এবং admin থেকে বদলানো যায় এমন
+email template। দিনগুলো admin-এর Automation পাতা থেকে বদলানো যায়।
+
 Phase 3-এ যা নেই: billing থেকে refund ও customer credit (এখন gateway-র নিজের panel
 থেকে করতে হবে), দেশ ধরে আলাদা tax (এখন সবার জন্য একটাই হার), এবং PDF-এ বাংলা লেখা
 (PDF-এর font-এ বাংলা অক্ষর নেই)।

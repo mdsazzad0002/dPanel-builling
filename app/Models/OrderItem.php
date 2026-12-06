@@ -80,6 +80,16 @@ class OrderItem extends Model
     }
 
     /**
+     * Waits for its payment, or is paid and not done yet.
+     *
+     * @param  Builder<covariant self>|HasMany<self, Service>  $query
+     */
+    public static function open(Builder|HasMany $query): void
+    {
+        $query->whereNull('fulfilled_at')->whereHas('order', fn (Builder $query) => $query->where('status', '!=', OrderStatus::Cancelled));
+    }
+
+    /**
      * Orders that hold a place on their server: not paid yet, or with an account that still exists.
      *
      * @return Builder<self>

@@ -44,7 +44,11 @@ class ServiceManager
             if ($item->fulfilled_at !== null || $item->order->status !== OrderStatus::Paid) {
                 return;
             }
-            $item->kind === OrderItemKind::New ? $this->provision($service, $item) : $this->upgrade($service, $item);
+            match ($item->kind) {
+                OrderItemKind::New => $this->provision($service, $item),
+                OrderItemKind::Upgrade => $this->upgrade($service, $item),
+                OrderItemKind::Renewal => $this->renew($service, $item),
+            };
         });
     }
 
@@ -53,7 +57,19 @@ class ServiceManager
         $this->exclusively($service, function (Service $service) use ($staff, $reason): void {
             $this->mustBe($service, ServiceStatus::Active);
             $this->client($service)->suspend($service->external_id);
-            $this->change($service, ['status' => ServiceStatus::Suspended, 'suspend_reason' => $reason], 'suspended', $staff, $reason);
+            $this->change($service, ['status' => ServiceStatus::Suspended, 'suspend_reason' => $reason, 'suspended_for_invoice_id' => null], 'suspended', $staff, $reason);
+            $service->user->notify(new ServiceChanged($service));
+        });
+    }
+
+    /** The renewal invoice was not paid in time. Paying it opens the account again. */
+    public function suspendForInvoice(Service $service, Invoice $invoice): void
+    {
+        $this->exclusively($service, function (Service $service) use ($invoice): void {
+            $this->mustBe($service, ServiceStatus::Active);
+            $reason = "Invoice {$invoice->number} is not paid.";
+            $this->client($service)->suspend($service->external_id);
+            $this->change($service, ['status' => ServiceStatus::Suspended, 'suspend_reason' => $reason, 'suspended_for_invoice_id' => $invoice->id], 'suspended', null, $reason);
             $service->user->notify(new ServiceChanged($service));
         });
     }
@@ -68,7 +84,7 @@ class ServiceManager
             // Never with provision: that is for new accounts.
             $account = $this->client($service)->unsuspend($service->external_id);
             DB::transaction(function () use ($service, $staff, $account): void {
-                $values = ['status' => ServiceStatus::Active, 'suspend_reason' => null, 'delete_after' => null];
+                $values = ['status' => ServiceStatus::Active, 'suspend_reason' => null, 'suspended_for_invoice_id' => null, 'delete_after' => null];
                 if ($service->activated_at === null) {
                     // dPanel made the account, but its answer never came: the paid time starts now.
                     $values += $this->activation($service, is_int($account['user_id'] ?? null) ? $account['user_id'] : null);
@@ -76,7 +92,7 @@ class ServiceManager
                 }
                 $this->change($service, $values, 'restored', $staff);
             });
-            $service->user->notify(new ServiceChanged($service));
+            $service->user->notify(new ServiceChanged($service, 'restored'));
         });
     }
 
@@ -99,7 +115,7 @@ class ServiceManager
 
             $hadAccount = $service->activated_at !== null;
             $this->change($service, ['status' => ServiceStatus::Terminated, 'delete_after' => $deleteAfter], 'terminated', $staff, $note);
-            $this->cancelUnpaidUpgrade($service);
+            $this->cancelUnpaid($service);
             if ($hadAccount) {
                 $service->user->notify(new ServiceChanged($service));
             }
@@ -139,15 +155,25 @@ class ServiceManager
     /** An upgrade that waits for its payment, or is paid and not done yet. */
     public function openUpgrade(Service $service): ?OrderItem
     {
-        return $service->orderItems()->where('kind', OrderItemKind::Upgrade)->whereNull('fulfilled_at')
-            ->whereHas('order', fn ($query) => $query->where('status', '!=', OrderStatus::Cancelled))->first();
+        return $this->open($service, OrderItemKind::Upgrade);
     }
 
-    /** Nobody should pay for a bigger plan on closed hosting. */
-    private function cancelUnpaidUpgrade(Service $service): void
+    /** A renewal that waits for its payment, or is paid and not done yet. */
+    public function openRenewal(Service $service): ?OrderItem
     {
-        $invoice = Invoice::query()->where('status', InvoiceStatus::Unpaid)->where('order_id', $this->openUpgrade($service)?->order_id)->whereNotNull('order_id')->first();
-        if ($invoice !== null) {
+        return $this->open($service, OrderItemKind::Renewal);
+    }
+
+    private function open(Service $service, OrderItemKind $kind): ?OrderItem
+    {
+        return $service->orderItems()->where('kind', $kind)->tap(OrderItem::open(...))->first();
+    }
+
+    /** Nobody should pay for a bigger plan or another cycle of closed hosting. */
+    private function cancelUnpaid(Service $service): void
+    {
+        $orders = array_filter([$this->openUpgrade($service)?->order_id, $this->openRenewal($service)?->order_id]);
+        foreach (Invoice::query()->where('status', InvoiceStatus::Unpaid)->whereIn('order_id', $orders)->get() as $invoice) {
             // With a payment on it, it stays for the staff.
             rescue(fn () => $this->payments->cancel($invoice), report: fn (\Throwable $e) => ! $e instanceof BillingException);
         }
@@ -182,7 +208,31 @@ class ServiceManager
             ], 'upgraded', null, "{$service->plan_name} to {$item->plan_name}");
             $item->update(['fulfilled_at' => now(), 'error' => null]);
         });
-        $service->user->notify(new ServiceChanged($service));
+        $service->user->notify(new ServiceChanged($service, 'upgraded'));
+    }
+
+    /** One more cycle, from the old due date. Hosting suspended for this payment opens again. */
+    private function renew(Service $service, OrderItem $item): void
+    {
+        $reopen = $service->status === ServiceStatus::Suspended && $service->suspended_for_invoice_id !== null;
+        if (! $reopen && ! in_array($service->status, [ServiceStatus::Active, ServiceStatus::Suspended], true)) {
+            throw new BillingException(__('The service is :status, so the renewal was not applied. The customer may need a refund or a restore.', ['status' => $service->status->value]));
+        }
+        if ($reopen) {
+            $this->client($service)->unsuspend($service->external_id);
+        }
+
+        DB::transaction(function () use ($service, $item, $reopen): void {
+            $until = ($service->next_due_at ?? now()->toImmutable())->addMonthsNoOverflow($service->cycle->months());
+            if ($reopen) {
+                $this->change($service, ['status' => ServiceStatus::Active, 'suspend_reason' => null, 'suspended_for_invoice_id' => null], 'restored', null, 'The invoice was paid.');
+            }
+            $this->change($service, ['next_due_at' => $until], 'renewed', null, 'Until '.$until->toFormattedDateString());
+            $item->update(['fulfilled_at' => now(), 'error' => null]);
+        });
+        if ($reopen) {
+            $service->user->notify(new ServiceChanged($service, 'restored'));
+        }
     }
 
     /**

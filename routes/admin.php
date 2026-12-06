@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\AutomationSettingController;
 use App\Http\Controllers\Admin\BillingSettingController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DomainController;
 use App\Http\Controllers\Admin\DomainSettingController;
+use App\Http\Controllers\Admin\EmailTemplateController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\LoginSettingController;
 use App\Http\Controllers\Admin\PaymentController;
@@ -53,6 +55,13 @@ Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('a
     Route::get('billing', [BillingSettingController::class, 'edit'])->name('billing.edit');
     Route::put('billing', [BillingSettingController::class, 'update'])->name('billing.update');
     Route::put('billing/gateways/{gateway}', [BillingSettingController::class, 'gateway'])->name('billing.gateway');
+
+    Route::get('automation', [AutomationSettingController::class, 'edit'])->name('automation.edit');
+    Route::put('automation', [AutomationSettingController::class, 'update'])->name('automation.update');
+    Route::get('emails', [EmailTemplateController::class, 'index'])->name('emails.index');
+    Route::get('emails/{template}', [EmailTemplateController::class, 'edit'])->where('template', '[a-z_]+')->name('emails.edit');
+    Route::put('emails/{template}', [EmailTemplateController::class, 'update'])->where('template', '[a-z_]+')->name('emails.update');
+    Route::delete('emails/{template}', [EmailTemplateController::class, 'destroy'])->where('template', '[a-z_]+')->name('emails.destroy');
 
     Route::get('settings', [SettingController::class, 'edit'])->name('settings.edit');
     Route::put('settings', [SettingController::class, 'update'])->name('settings.update');

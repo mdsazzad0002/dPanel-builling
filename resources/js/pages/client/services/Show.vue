@@ -12,6 +12,7 @@ import {
     HardDrive,
     ListTree,
     Mail,
+    ReceiptText,
     Server,
 } from '@lucide/vue';
 import { computed } from 'vue';
@@ -39,6 +40,15 @@ const props = defineProps<{
         delete_after: string | null;
     };
     open_upgrade: { plan_name: string; unpaid_invoice: number | null } | null;
+    renewal: {
+        id: number;
+        number: string;
+        balance: number;
+        currency: string;
+        due_at: string | null;
+        is_overdue: boolean;
+    } | null;
+    is_suspended_for_payment: boolean;
     upgrades: {
         id: number;
         name: string;
@@ -96,9 +106,11 @@ const notice = computed(() => {
                 icon: CircleAlert,
                 tone: 'border-amber-500/30 bg-amber-500/10',
                 title: 'Your hosting is suspended',
-                text: suspend_reason
-                    ? `Reason: ${suspend_reason}`
-                    : 'Please contact us to open it again.',
+                text: props.is_suspended_for_payment
+                    ? 'Your renewal invoice is not paid. When you pay it, your websites and mail work again within a few minutes.'
+                    : suspend_reason
+                      ? `Reason: ${suspend_reason}`
+                      : 'Please contact us to open it again.',
             };
         case 'terminated':
             return {
@@ -221,6 +233,44 @@ const notice = computed(() => {
                 <p class="break-words">{{ notice.text }}</p>
             </div>
         </div>
+
+        <section
+            v-if="renewal"
+            class="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xs"
+            :class="{ 'border-amber-500/40': renewal.is_overdue }"
+        >
+            <div class="flex min-w-0 items-center gap-4">
+                <span
+                    class="flex size-10 shrink-0 items-center justify-center rounded-lg"
+                    :class="
+                        renewal.is_overdue
+                            ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                            : 'bg-primary/10 text-primary'
+                    "
+                >
+                    <ReceiptText class="size-5" aria-hidden="true" />
+                </span>
+                <div class="min-w-0 text-sm">
+                    <h2 class="font-medium">
+                        Renewal:
+                        <span class="tabular-nums">{{
+                            formatMoney(renewal.balance, renewal.currency)
+                        }}</span>
+                    </h2>
+                    <p class="mt-0.5 text-muted-foreground">
+                        {{ renewal.is_overdue ? 'Was due on' : 'Due on' }}
+                        {{ formatDate(renewal.due_at) }}, invoice
+                        {{ renewal.number }}
+                    </p>
+                </div>
+            </div>
+            <Button
+                :variant="renewal.is_overdue ? 'default' : 'outline'"
+                as-child
+            >
+                <Link :href="showInvoice(renewal.id)">Pay invoice</Link>
+            </Button>
+        </section>
 
         <section
             v-if="open_upgrade"

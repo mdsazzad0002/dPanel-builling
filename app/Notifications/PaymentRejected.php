@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Invoice;
+use App\Support\EmailTemplates;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -25,12 +26,7 @@ class PaymentRejected extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = (new MailMessage)->subject("Your payment for invoice {$this->invoice->number} was not accepted")
-            ->line('We could not confirm your payment, so the invoice is still open.');
-        if ($this->reason !== null) {
-            $mail->line($this->reason);
-        }
-
-        return $mail->action('Open invoice', route('invoices.show', $this->invoice));
+        return EmailTemplates::mail('payment_rejected', [...EmailTemplates::invoice($this->invoice), 'reason' => $this->reason],
+            ['Open invoice', route('invoices.show', $this->invoice)]);
     }
 }

@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Order|null $order
  * @property-read Collection<int, InvoiceItem> $items
  * @property-read Collection<int, Payment> $payments
+ * @property-read Collection<int, InvoiceNotice> $notices
  */
 #[Fillable(['number', 'order_id', 'status', 'currency', 'subtotal', 'discount', 'tax_name', 'tax_rate', 'tax', 'total', 'seller', 'client', 'due_at', 'paid_at'])]
 class Invoice extends Model
@@ -91,5 +92,11 @@ class Invoice extends Model
     public function balance(): int
     {
         return $this->status === InvoiceStatus::Unpaid ? max(0, $this->total - $this->paidAmount()) : 0;
+    }
+
+    /** @return HasMany<InvoiceNotice, $this> */
+    public function notices(): HasMany
+    {
+        return $this->hasMany(InvoiceNotice::class);
     }
 }

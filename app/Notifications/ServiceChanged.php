@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\ServiceStatus;
 use App\Models\Service;
+use App\Support\EmailTemplates;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,7 +14,8 @@ class ServiceChanged extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public readonly Service $service)
+    /** @param 'restored'|'upgraded'|null $event null: what its status says */
+    public function __construct(public readonly Service $service, public readonly ?string $event = null)
     {
         $this->afterCommit();
     }
@@ -26,21 +28,17 @@ class ServiceChanged extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $name = $this->service->plan_name;
-        $mail = match ($this->service->status) {
-            ServiceStatus::Suspended => (new MailMessage)->subject("Your hosting {$name} is suspended")
-                ->line('Your websites and mailboxes do not work until it is restored. Your data is kept.'),
-            ServiceStatus::Terminated => (new MailMessage)->subject("Your hosting {$name} is closed")
-                ->line($this->service->delete_after === null
-                    ? 'Your websites and mailboxes no longer work.'
-                    : "Your data will be deleted after {$this->service->delete_after->toFormattedDateString()}. Contact us before that day if you want it back."),
-            default => (new MailMessage)->subject("Your hosting {$name} is ready")
-                ->line('You can open the control panel from your account, without another password.'),
-        };
-        if ($this->service->status === ServiceStatus::Suspended && $this->service->suspend_reason !== null) {
-            $mail->line("Reason: {$this->service->suspend_reason}");
-        }
+        $key = 'service_'.($this->event ?? match ($this->service->status) {
+            ServiceStatus::Suspended => 'suspended',
+            ServiceStatus::Terminated => 'terminated',
+            default => 'ready',
+        });
 
-        return $mail->action('Open hosting', route('services.show', $this->service));
+        return EmailTemplates::mail($key, [
+            'name' => $this->service->user->name,
+            'plan' => $this->service->plan_name,
+            'reason' => $this->service->suspend_reason,
+            'delete_date' => $this->service->delete_after?->toFormattedDateString(),
+        ], ['Open hosting', route('services.show', $this->service)]);
     }
 }

@@ -9,6 +9,8 @@ Schedule::command('billing:check-payments')->everyFifteenMinutes()->withoutOverl
 Schedule::command('billing:fulfil-orders')->everyTenMinutes()->withoutOverlapping(10);
 // Six hours is soon enough to see that a transfer has arrived.
 Schedule::command('billing:sync-domains')->everySixHours()->withoutOverlapping(60);
+// Every step happens once, so running it often only makes it punctual.
+Schedule::command('billing:automate')->hourly()->withoutOverlapping(60);
 Schedule::command('model:prune', ['--model' => [ServerCheck::class]])->daily();
 
 // One cron entry is enough: it also works through the queue.

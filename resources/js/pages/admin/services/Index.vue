@@ -23,6 +23,7 @@ defineProps<{
     filters: string[];
     search: string;
     attention_count: number;
+    terminate_count: number;
 }>();
 
 defineOptions({
@@ -32,6 +33,7 @@ defineOptions({
 const labels: Record<string, string> = {
     '': 'All',
     attention: 'Needs attention',
+    terminate: 'To terminate',
     pending: 'Being set up',
     failed: 'Failed',
     active: 'Active',
@@ -73,6 +75,10 @@ const labels: Record<string, string> = {
                             v-if="item === 'attention' && attention_count"
                             class="tabular-nums"
                             >({{ attention_count }})</span
+                        ><span
+                            v-if="item === 'terminate' && terminate_count"
+                            class="tabular-nums"
+                            >({{ terminate_count }})</span
                         ></Link
                     >
                 </Button>
