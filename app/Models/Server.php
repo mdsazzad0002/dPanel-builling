@@ -3,6 +3,10 @@
 namespace App\Models;
 
 use App\Enums\ServerStatus;
+use App\Enums\ServerType;
+use App\Services\Provisioning\DpanelProvisioner;
+use App\Services\Provisioning\Provisioner;
+use App\Services\Provisioning\ProxmoxProvisioner;
 use Carbon\CarbonImmutable;
 use Database\Factories\ServerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,13 +18,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * A dPanel server that hosts customer accounts.
+ * A server that hosts customers: dPanel for hosting accounts, Proxmox VE for
+ * virtual servers. On Proxmox `client_id` is the API token ID
+ * (user@realm!name) and `secret` its value.
  *
  * @property int $id
  * @property string $name
+ * @property ServerType $type
  * @property string $url
  * @property string $client_id
  * @property string $secret
+ * @property array{node?: string, storage?: string, disk?: string, nameservers?: string, templates?: list<array{key: string, name: string, vmid: int}>}|null $config
  * @property string|null $api_token
  * @property bool $verify_tls
  * @property bool $is_active
@@ -33,8 +41,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $packages_synced_at
  * @property-read ServerCheck|null $latestCheck
  * @property-read Collection<int, ServerPackage> $packages
+ * @property-read Collection<int, IpAddress> $ipAddresses
  */
-#[Fillable(['name', 'url', 'client_id', 'secret', 'api_token', 'verify_tls', 'is_active', 'max_accounts'])]
+#[Fillable(['name', 'type', 'url', 'client_id', 'secret', 'api_token', 'config', 'verify_tls', 'is_active', 'max_accounts'])]
 #[Hidden(['secret', 'api_token'])]
 class Server extends Model
 {
@@ -43,6 +52,7 @@ class Server extends Model
 
     /** @var array<string, mixed> */
     protected $attributes = [
+        'type' => 'dpanel',
         'status' => 'unknown',
         'pending_count' => 0,
         'verify_tls' => true,
@@ -53,6 +63,8 @@ class Server extends Model
     protected function casts(): array
     {
         return [
+            'type' => ServerType::class,
+            'config' => 'array',
             'secret' => 'encrypted',
             'api_token' => 'encrypted',
             'verify_tls' => 'boolean',
@@ -77,6 +89,35 @@ class Server extends Model
     public function packages(): HasMany
     {
         return $this->hasMany(ServerPackage::class)->orderBy('name');
+    }
+
+    /** @return HasMany<IpAddress, $this> */
+    public function ipAddresses(): HasMany
+    {
+        return $this->hasMany(IpAddress::class)->orderBy('id');
+    }
+
+    public function provisioner(): Provisioner
+    {
+        return match ($this->type) {
+            ServerType::Dpanel => new DpanelProvisioner($this),
+            ServerType::Proxmox => new ProxmoxProvisioner($this),
+        };
+    }
+
+    public function isProxmox(): bool
+    {
+        return $this->type === ServerType::Proxmox;
+    }
+
+    /**
+     * The operating systems customers can choose, by key.
+     *
+     * @return array<string, array{key: string, name: string, vmid: int}>
+     */
+    public function templates(): array
+    {
+        return array_column($this->config['templates'] ?? [], null, 'key');
     }
 
     /** @return HasOne<ServerCheck, $this> */

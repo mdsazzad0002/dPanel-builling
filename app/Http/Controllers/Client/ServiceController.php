@@ -13,7 +13,7 @@ use App\Models\ServerPackage;
 use App\Models\Service;
 use App\Services\Billing\BillingException;
 use App\Services\Billing\ServiceUpgrader;
-use App\Services\Provisioning\DpanelException;
+use App\Services\Provisioning\ProvisioningException;
 use App\Services\Provisioning\ServiceManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -76,7 +76,7 @@ class ServiceController extends Controller
             return Inertia::location($manager->loginUrl($service));
         } catch (BillingException $e) {
             throw ValidationException::withMessages(['service' => $e->getMessage()]);
-        } catch (DpanelException $e) {
+        } catch (ProvisioningException $e) {
             report($e);
             throw ValidationException::withMessages(['service' => __('The control panel does not answer right now. Try again in a minute.')]);
         }

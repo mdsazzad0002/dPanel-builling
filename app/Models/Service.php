@@ -9,10 +9,12 @@ use App\Enums\ServiceStatus;
 use App\Support\Automation;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A customer's hosting account on a dPanel server. Only
@@ -24,6 +26,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $server_id
  * @property string $external_id
  * @property int|null $panel_user_id
+ * @property int|null $vm_id the virtual machine on Proxmox, until it is deleted
+ * @property string|null $os key of the template it was made from
+ * @property string|null $hostname
+ * @property string|null $root_password shown to the customer
  * @property string $plan_name
  * @property string $package_slug
  * @property BillingCycle $cycle
@@ -39,8 +45,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $created_at
  * @property-read User $user
  * @property-read Server|null $server
+ * @property-read IpAddress|null $ipAddress
  */
-#[Fillable(['plan_id', 'server_id', 'external_id', 'panel_user_id', 'plan_name', 'package_slug', 'cycle', 'currency', 'amount', 'status', 'suspend_reason', 'suspended_for_invoice_id', 'activated_at', 'next_due_at', 'delete_after'])]
+#[Fillable(['plan_id', 'server_id', 'external_id', 'panel_user_id', 'vm_id', 'os', 'hostname', 'root_password', 'plan_name', 'package_slug', 'cycle', 'currency', 'amount', 'status', 'suspend_reason', 'suspended_for_invoice_id', 'activated_at', 'next_due_at', 'delete_after'])]
+#[Hidden(['root_password'])]
 class Service extends Model
 {
     /** dPanel deletes once a day, so the email is free a little after `delete_after`. */
@@ -51,6 +59,8 @@ class Service extends Model
     {
         return [
             'panel_user_id' => 'integer',
+            'vm_id' => 'integer',
+            'root_password' => 'encrypted',
             'cycle' => BillingCycle::class,
             'currency' => Currency::class,
             'amount' => 'integer',
@@ -71,6 +81,17 @@ class Service extends Model
     public function server(): BelongsTo
     {
         return $this->belongsTo(Server::class);
+    }
+
+    /** @return HasOne<IpAddress, $this> */
+    public function ipAddress(): HasOne
+    {
+        return $this->hasOne(IpAddress::class);
+    }
+
+    public function isVps(): bool
+    {
+        return $this->server?->isProxmox() ?? false;
     }
 
     /** @return HasMany<OrderItem, $this> */

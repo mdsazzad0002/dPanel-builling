@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property BillingCycle $cycle
  * @property int $amount
  * @property int $setup_fee
+ * @property array{os?: string, hostname?: string}|null $options chosen at checkout
  * @property OrderItemKind $kind
  * @property int|null $service_id made when the order is paid
  * @property CarbonImmutable|null $fulfilled_at
@@ -32,7 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Server|null $server
  * @property-read Order $order
  */
-#[Fillable(['plan_id', 'server_id', 'plan_name', 'package_slug', 'cycle', 'amount', 'setup_fee', 'kind', 'service_id', 'fulfilled_at', 'error'])]
+#[Fillable(['plan_id', 'server_id', 'plan_name', 'package_slug', 'cycle', 'amount', 'setup_fee', 'options', 'kind', 'service_id', 'fulfilled_at', 'error'])]
 class OrderItem extends Model
 {
     /** @var array<string, mixed> */
@@ -45,6 +46,7 @@ class OrderItem extends Model
             'cycle' => BillingCycle::class,
             'amount' => 'integer',
             'setup_fee' => 'integer',
+            'options' => 'array',
             'kind' => OrderItemKind::class,
             'fulfilled_at' => 'datetime',
         ];

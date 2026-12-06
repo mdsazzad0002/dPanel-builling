@@ -13,7 +13,7 @@ use App\Models\Plan;
 use App\Models\Service;
 use App\Models\ServiceEvent;
 use App\Services\Billing\BillingException;
-use App\Services\Provisioning\DpanelException;
+use App\Services\Provisioning\ProvisioningException;
 use App\Services\Provisioning\ServiceManager;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -161,7 +161,7 @@ class ServiceController extends Controller
     {
         try {
             $action();
-        } catch (BillingException|DpanelException $e) {
+        } catch (BillingException|ProvisioningException $e) {
             throw ValidationException::withMessages(['service' => $e->getMessage()]);
         }
     }

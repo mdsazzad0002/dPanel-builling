@@ -22,6 +22,7 @@ use App\Services\Billing\PaymentRecorder;
 use App\Services\Billing\ServiceUpgrader;
 use App\Services\Payments\GatewayResult;
 use App\Services\Provisioning\DpanelException;
+use App\Services\Provisioning\ProvisioningException;
 use App\Services\Provisioning\ServiceManager;
 use Closure;
 use GuzzleHttp\Promise\PromiseInterface;
@@ -470,7 +471,7 @@ class ServiceLifecycleTest extends BillingTestCase
         Sleep::fake(syncWithCarbon: true);
         $lock = Cache::lock("service:{$service->id}", 120);
         $this->assertTrue($lock->get());
-        $this->assertRefused(DpanelException::class, fn () => $this->services->suspend($service, $this->admin, null));
+        $this->assertRefused(ProvisioningException::class, fn () => $this->services->suspend($service, $this->admin, null));
         $this->assertCalls([]);
 
         // The one that waited looks at the status as it is now.

@@ -7,7 +7,7 @@ use App\Enums\ServiceStatus;
 use App\Models\OrderItem;
 use App\Notifications\ServiceNeedsAttention;
 use App\Services\Billing\BillingException;
-use App\Services\Provisioning\DpanelException;
+use App\Services\Provisioning\ProvisioningException;
 use App\Services\Provisioning\ServiceManager;
 use App\Support\StaffAlert;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -45,8 +45,8 @@ class FulfilOrderItem implements ShouldBeUnique, ShouldQueue
             $services->fulfil($this->item);
         } catch (BillingException $e) {
             $this->fail($e);
-        } catch (DpanelException $e) {
-            // dPanel said no (the email is taken, the package is gone): asking again does not help.
+        } catch (ProvisioningException $e) {
+            // The server said no (the email is taken, the package is gone): asking again does not help.
             if ($e->fromPanel && in_array($e->status, [404, 409, 422], true)) {
                 $this->fail($e);
 
@@ -58,7 +58,7 @@ class FulfilOrderItem implements ShouldBeUnique, ShouldQueue
 
     public function failed(?Throwable $e): void
     {
-        $problem = $e instanceof DpanelException || $e instanceof BillingException ? $e->getMessage() : 'Something went wrong; see the log.';
+        $problem = $e instanceof ProvisioningException || $e instanceof BillingException ? $e->getMessage() : 'Something went wrong; see the log.';
         $this->item->refresh()->update(['error' => mb_substr($problem, 0, 500)]);
 
         $service = $this->item->service;

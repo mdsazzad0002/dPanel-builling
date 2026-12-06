@@ -23,7 +23,8 @@ class DnsZones
 
     public function isAvailable(Service $service): bool
     {
-        return $service->server instanceof Server && (string) $service->server->api_token !== '';
+        // dPanel only: a virtual server has no DNS zones here.
+        return $service->server instanceof Server && ! $service->server->isProxmox() && (string) $service->server->api_token !== '';
     }
 
     /** @return list<array{id: string, domain: string}> */

@@ -29,6 +29,11 @@ return [
         'keep_days' => 30,
     ],
 
+    'proxmox' => [
+        // A terminated virtual server is stopped, and deleted this many days later.
+        'keep_days' => (int) env('BILLING_VPS_KEEP_DAYS', 7),
+    ],
+
     /*
     | Every way to pay. An administrator turns them on and fills in the
     | credentials under Payment settings; nothing is for sale through them before.
