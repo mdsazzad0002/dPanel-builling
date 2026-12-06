@@ -13,6 +13,8 @@ defineProps<{
         name: string;
         package_slug: string;
         is_public: boolean;
+        is_featured: boolean;
+        category: string;
         available: boolean;
         servers: string[];
         prices: { currency: string; cycle: string; amount: number }[];
@@ -71,8 +73,12 @@ defineOptions({
                                 >{{ plan.name }}</Link
                             >
                             <div class="text-xs text-muted-foreground">
-                                Package: {{ plan.package_slug }}
+                                {{ plan.category }} · Package:
+                                {{ plan.package_slug }}
                             </div>
+                            <Badge v-if="plan.is_featured" class="mt-1"
+                                >Most popular</Badge
+                            >
                         </td>
                         <td class="p-3">
                             <Badge v-if="!plan.is_public" variant="outline"

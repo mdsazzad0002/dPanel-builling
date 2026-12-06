@@ -14,6 +14,8 @@ const props = defineProps<{
         company_name: string;
         tagline: string | null;
         alert_email: string | null;
+        support_email: string | null;
+        support_phone: string | null;
         default_currency: string;
         primary_color: string | null;
     };
@@ -157,6 +159,33 @@ const color = ref(props.settings.primary_color ?? '');
                     placeholder="Every administrator"
                 />
                 <InputError :message="errors.alert_email" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="support_email">Support email (optional)</Label>
+                <Input
+                    id="support_email"
+                    name="support_email"
+                    type="email"
+                    :default-value="settings.support_email ?? undefined"
+                    maxlength="255"
+                />
+                <InputError :message="errors.support_email" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="support_phone">Support phone (optional)</Label>
+                <Input
+                    id="support_phone"
+                    name="support_phone"
+                    type="tel"
+                    :default-value="settings.support_phone ?? undefined"
+                    maxlength="30"
+                />
+                <p class="text-sm text-muted-foreground">
+                    Both show at the top and bottom of the store.
+                </p>
+                <InputError :message="errors.support_phone" />
             </div>
 
             <Button type="submit" :disabled="processing">Save</Button>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\BillingCycle;
 use App\Enums\Currency;
+use App\Enums\PlanCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PlanRequest;
 use App\Models\Plan;
@@ -23,7 +24,8 @@ class PlanController extends Controller
 
         return Inertia::render('admin/plans/Index', [
             'plans' => $plans->map(fn (Plan $plan) => [
-                ...$plan->only(['id', 'name', 'package_slug', 'is_public']),
+                ...$plan->only(['id', 'name', 'package_slug', 'is_public', 'is_featured']),
+                'category' => $plan->category->label(),
                 'available' => $plan->availablePackages()->isNotEmpty(),
                 'servers' => $plan->servers->pluck('name'),
                 'prices' => $plan->prices->map(fn (PlanPrice $price) => $price->only(['currency', 'cycle', 'amount'])),
@@ -62,7 +64,7 @@ class PlanController extends Controller
     private function save(PlanRequest $request, Plan $plan, string $message): RedirectResponse
     {
         DB::transaction(function () use ($request, $plan): void {
-            $plan->fill($request->safe()->only(['name', 'description', 'package_slug', 'features', 'is_public', 'sort_order']))->save();
+            $plan->fill($request->safe()->only(['name', 'description', 'package_slug', 'category', 'features', 'is_public', 'is_featured', 'sort_order']))->save();
             $plan->servers()->sync($request->serverIds());
 
             $kept = [];
@@ -91,7 +93,7 @@ class PlanController extends Controller
 
         return Inertia::render('admin/plans/Edit', [
             'plan' => $plan === null ? null : [
-                ...$plan->only(['id', 'name', 'description', 'package_slug', 'is_public', 'sort_order']),
+                ...$plan->only(['id', 'name', 'description', 'package_slug', 'category', 'is_public', 'is_featured', 'sort_order']),
                 'features' => implode("\n", $plan->features ?? []),
                 'server_ids' => $plan->servers->pluck('id'),
                 'prices' => (object) $prices,
@@ -100,6 +102,7 @@ class PlanController extends Controller
                 ...$server->only(['id', 'name']),
                 'packages' => $server->packages->map->only(['slug', 'name'])->values(),
             ]),
+            'categories' => array_map(fn (PlanCategory $category) => $category->toArray(), PlanCategory::cases()),
             'currencies' => array_column(Currency::cases(), 'value'),
             'cycles' => array_column(BillingCycle::cases(), 'value'),
         ]);

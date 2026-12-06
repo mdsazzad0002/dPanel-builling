@@ -22,6 +22,8 @@ class SettingController extends Controller
                 'company_name' => Setting::read('company_name', (string) config('app.name')),
                 'tagline' => Setting::read('tagline'),
                 'alert_email' => Setting::read('alert_email'),
+                'support_email' => Setting::read('support_email'),
+                'support_phone' => Setting::read('support_phone'),
                 'default_currency' => Setting::read('default_currency', Currency::BDT->value),
                 'primary_color' => Setting::read('primary_color'),
             ],
@@ -35,6 +37,8 @@ class SettingController extends Controller
             'company_name' => ['required', 'string', 'max:100'],
             'tagline' => ['nullable', 'string', 'max:200'],
             'alert_email' => ['nullable', 'email', 'max:255'],
+            'support_email' => ['nullable', 'email', 'max:255'],
+            'support_phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]+$/'],
             'default_currency' => ['required', Rule::enum(Currency::class)],
             'primary_color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             // No SVG: it can carry scripts.

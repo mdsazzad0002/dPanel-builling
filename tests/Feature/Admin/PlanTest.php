@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\PlanCategory;
 use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\Server;
@@ -76,6 +77,31 @@ class PlanTest extends TestCase
             ['BDT annually 250000 10000', 'BDT monthly 25050 0', 'USD monthly 229 0'],
             $plan->prices->map(fn (PlanPrice $price) => "{$price->currency->value} {$price->cycle->value} {$price->amount} {$price->setup_fee}")->sort()->values()->all(),
         );
+    }
+
+    public function test_a_plan_gets_a_category_and_can_be_featured(): void
+    {
+        $server = $this->server();
+        $this->actingAs($this->admin)->post(route('admin.plans.store'), $this->input($server))->assertSessionHasNoErrors();
+        $plan = Plan::query()->sole();
+        $this->assertSame(PlanCategory::Shared, $plan->category);
+        $this->assertFalse($plan->is_featured);
+
+        $this->actingAs($this->admin)->put(route('admin.plans.update', $plan), $this->input($server, ['category' => 'vps', 'is_featured' => '1']))->assertSessionHasNoErrors();
+        $this->assertSame(PlanCategory::Vps, $plan->refresh()->category);
+        $this->assertTrue($plan->is_featured);
+
+        $this->actingAs($this->admin)->put(route('admin.plans.update', $plan), $this->input($server, ['category' => 'gaming']))->assertSessionHasErrors('category');
+    }
+
+    public function test_support_contact_is_saved_and_shared(): void
+    {
+        $save = fn (array $changes) => $this->actingAs($this->admin)->put(route('admin.settings.update'), $changes + ['company_name' => 'Acme', 'default_currency' => 'USD']);
+
+        $save(['support_email' => 'help@example.com', 'support_phone' => '+880 1700-000000'])->assertSessionHasNoErrors();
+        $this->get(route('home'))->assertInertia(fn ($page) => $page->where('support.email', 'help@example.com')->where('support.phone', '+880 1700-000000'));
+
+        $save(['support_email' => 'nope', 'support_phone' => '<script>'])->assertSessionHasErrors(['support_email', 'support_phone']);
     }
 
     public function test_clearing_a_price_stops_selling_that_cycle(): void

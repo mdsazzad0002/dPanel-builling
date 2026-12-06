@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Enums\BillingCycle;
 use App\Enums\Currency;
+use App\Enums\PlanCategory;
 use App\Models\ServerPackage;
 use App\Support\Money;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -18,6 +19,8 @@ class PlanRequest extends FormRequest
         $features = $this->input('features');
         $this->merge([
             'is_public' => $this->boolean('is_public'),
+            'is_featured' => $this->boolean('is_featured'),
+            'category' => $this->input('category') ?: PlanCategory::Shared->value,
             'sort_order' => $this->input('sort_order') ?? 0,
             // One feature a line in the form.
             'features' => is_string($features)
@@ -39,7 +42,9 @@ class PlanRequest extends FormRequest
             'package_slug' => ['required', 'string', Rule::exists('server_packages', 'slug')],
             'features' => ['nullable', 'array', 'max:20'],
             'features.*' => ['string', 'max:150'],
+            'category' => ['required', Rule::enum(PlanCategory::class)],
             'is_public' => ['boolean'],
+            'is_featured' => ['boolean'],
             'sort_order' => ['integer', 'min:0', 'max:10000'],
             'server_ids' => ['nullable', 'array'],
             'server_ids.*' => ['integer', 'distinct', Rule::exists('servers', 'id')],

@@ -2,9 +2,15 @@
 
 namespace Tests\Feature\Store;
 
+use App\Enums\PlanCategory;
+use App\Models\GatewaySetting;
 use App\Models\Plan;
+use App\Models\RegistrarSetting;
 use App\Models\Server;
 use App\Models\Setting;
+use App\Models\Tld;
+use App\Services\Billing\PaymentRecorder;
+use App\Services\Payments\ManualGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -71,5 +77,36 @@ class HomeTest extends TestCase
 
         $this->get(route('home'))->assertInertia(fn ($page) => $page
             ->where('plans.0.limits.storage_mb', 2000)->where('plans.0.limits.websites', 0)->where('plans.0.limits.bandwidth_gb', 50));
+    }
+
+    public function test_plans_carry_their_category_and_the_menu_shows_only_used_ones(): void
+    {
+        $this->plan('Starter', ['BDT' => 25000])->update(['category' => 'wordpress', 'is_featured' => true]);
+        $this->plan('Big', ['BDT' => 90000])->update(['category' => 'vps']);
+        $this->plan('Secret', ['BDT' => 90000], public: false)->update(['category' => 'email']);
+
+        $this->get(route('home', ['category' => 'vps']))->assertInertia(fn ($page) => $page
+            ->where('category', 'vps')
+            ->where('plans.0.category', 'wordpress')->where('plans.0.is_featured', true)
+            ->where('store_categories', [
+                PlanCategory::WordPress->toArray(),
+                PlanCategory::Vps->toArray(),
+            ]));
+        $this->get(route('home', ['category' => 'gaming']))->assertInertia(fn ($page) => $page->where('category', null));
+    }
+
+    public function test_it_shows_the_endings_and_payment_methods_that_can_be_used(): void
+    {
+        $this->plan('Starter', ['BDT' => 25000]);
+        RegistrarSetting::query()->create(['key' => 'manual', 'is_enabled' => true]);
+        $com = Tld::query()->create(['name' => 'com', 'registrar' => 'manual']);
+        $com->prices()->create(['currency' => 'BDT', 'register' => 150000, 'renew' => 150000, 'transfer' => 150000]);
+        Tld::query()->create(['name' => 'net', 'registrar' => 'manual'])
+            ->prices()->create(['currency' => 'USD', 'register' => 1200, 'renew' => 1200, 'transfer' => 1200]);
+        GatewaySetting::query()->create(['key' => PaymentRecorder::MANUAL, 'is_enabled' => true, 'currencies' => ['BDT']]);
+
+        $this->get(route('home'))->assertInertia(fn ($page) => $page
+            ->where('endings', [['tld' => 'com', 'register' => 150000]])
+            ->where('payment_methods', [app(ManualGateway::class)->name()]));
     }
 }

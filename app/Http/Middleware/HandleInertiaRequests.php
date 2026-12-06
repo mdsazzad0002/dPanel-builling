@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\PlanCategory;
+use App\Models\Plan;
 use App\Models\Setting;
 use App\Support\Branding;
 use Illuminate\Http\Request;
@@ -41,11 +43,28 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => Setting::read('company_name', (string) config('app.name')),
             'tagline' => Setting::read('tagline'),
+            'support' => [
+                'email' => Setting::read('support_email'),
+                'phone' => Setting::read('support_phone'),
+            ],
+            // The store menu shows only the shelves that have something on them.
+            'store_categories' => fn () => $this->storeCategories(),
             'brand' => Branding::current(),
             'auth' => [
                 'user' => $request->user(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    /** @return list<array{value: string, label: string, description: string}> in the order of the enum */
+    private function storeCategories(): array
+    {
+        $used = Plan::query()->where('is_public', true)->distinct()->toBase()->pluck('category')->all();
+
+        return array_values(array_map(
+            fn (PlanCategory $category) => $category->toArray(),
+            array_filter(PlanCategory::cases(), fn (PlanCategory $category) => in_array($category->value, $used, true)),
+        ));
     }
 }

@@ -27,8 +27,10 @@ const props = defineProps<{
         name: string;
         description: string | null;
         package_slug: string;
+        category: string;
         features: string;
         is_public: boolean;
+        is_featured: boolean;
         sort_order: number;
         server_ids: number[];
         prices: Partial<
@@ -43,6 +45,7 @@ const props = defineProps<{
         name: string;
         packages: { slug: string; name: string }[];
     }[];
+    categories: { value: string; label: string; description: string }[];
     currencies: string[];
     cycles: string[];
 }>();
@@ -120,6 +123,25 @@ const control =
                     maxlength="255"
                 />
                 <InputError :message="errors.description" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="category">Category in the store</Label>
+                <select id="category" name="category" :class="control">
+                    <option
+                        v-for="item in categories"
+                        :key="item.value"
+                        :value="item.value"
+                        :selected="(plan?.category ?? 'shared') === item.value"
+                    >
+                        {{ item.label }}
+                    </option>
+                </select>
+                <p class="text-sm text-muted-foreground">
+                    Visitors pick a category in the menu of the store. The plan
+                    is still set up as the dPanel package below.
+                </p>
+                <InputError :message="errors.category" />
             </div>
 
             <div class="grid gap-2">
@@ -266,6 +288,21 @@ const control =
                     Show in the store
                 </Label>
                 <InputError class="mt-2" :message="errors.is_public" />
+            </div>
+
+            <div>
+                <Label class="flex items-center gap-2" for="is_featured">
+                    <Checkbox
+                        id="is_featured"
+                        name="is_featured"
+                        :default-value="plan?.is_featured ?? false"
+                    />
+                    Mark as most popular
+                </Label>
+                <p class="mt-1 ml-6 text-sm text-muted-foreground">
+                    The store shows it with a badge and a coloured border.
+                </p>
+                <InputError class="mt-2" :message="errors.is_featured" />
             </div>
 
             <div class="flex gap-2">

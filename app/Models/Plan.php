@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PlanCategory;
 use Database\Factories\PlanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -17,13 +18,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property string|null $description
  * @property string $package_slug
+ * @property PlanCategory $category
  * @property list<string>|null $features
  * @property bool $is_public
+ * @property bool $is_featured
  * @property int $sort_order
  * @property-read Collection<int, PlanPrice> $prices
  * @property-read Collection<int, Server> $servers
  */
-#[Fillable(['name', 'description', 'package_slug', 'features', 'is_public', 'sort_order'])]
+#[Fillable(['name', 'description', 'package_slug', 'category', 'features', 'is_public', 'is_featured', 'sort_order'])]
 class Plan extends Model
 {
     /** @use HasFactory<PlanFactory> */
@@ -32,7 +35,7 @@ class Plan extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['features' => 'array', 'is_public' => 'boolean', 'sort_order' => 'integer'];
+        return ['category' => PlanCategory::class, 'features' => 'array', 'is_public' => 'boolean', 'is_featured' => 'boolean', 'sort_order' => 'integer'];
     }
 
     /** @return HasMany<PlanPrice, $this> */

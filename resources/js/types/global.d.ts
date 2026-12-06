@@ -1,6 +1,7 @@
 import type { Directive } from 'vue';
 import type { Brand } from '@/lib/brand';
 import type { Auth } from '@/types/auth';
+import type { PlanCategoryInfo } from '@/types/plan';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -20,6 +21,8 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             tagline: string | null;
+            support: { email: string | null; phone: string | null };
+            store_categories: PlanCategoryInfo[];
             brand: Brand;
             auth: Auth;
             sidebarOpen: boolean;

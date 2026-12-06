@@ -136,14 +136,15 @@ class DemoSeeder extends Seeder
         }
 
         $plans = [
-            'Starter' => ['For your first website', ['Free SSL certificates'], 25000, 299],
-            'Business' => ['For shops and growing companies', ['Free SSL certificates', 'Daily backups'], 60000, 699],
-            'Agency' => ['For people who host many customers', ['Free SSL certificates', 'Daily backups', 'Priority support'], 150000, 1799],
+            'Starter' => ['For your first website', ['Free SSL certificates'], 25000, 299, 'shared', false],
+            'Business' => ['For shops and growing companies', ['Free SSL certificates', 'Daily backups'], 60000, 699, 'business', true],
+            'Agency' => ['For people who host many customers', ['Free SSL certificates', 'Daily backups', 'Priority support'], 150000, 1799, 'reseller', false],
         ];
-        foreach ($plans as $name => [$description, $features, $bdt, $usd]) {
+        foreach ($plans as $name => [$description, $features, $bdt, $usd, $category, $featured]) {
             $plan = Plan::query()->create([
                 'name' => $name, 'description' => $description, 'features' => $features,
-                'package_slug' => 'demo-'.strtolower($name), 'is_public' => true, 'sort_order' => count($this->plans) + 1,
+                'package_slug' => 'demo-'.strtolower($name), 'category' => $category, 'is_featured' => $featured,
+                'is_public' => true, 'sort_order' => count($this->plans) + 1,
             ]);
             foreach (['BDT' => $bdt, 'USD' => $usd] as $currency => $amount) {
                 // Two months for free when somebody pays for a year.
