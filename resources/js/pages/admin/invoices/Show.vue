@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, Head, usePage } from '@inertiajs/vue3';
+import { Form, Head, Link, usePage } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import InvoiceDocument from '@/components/InvoiceDocument.vue';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cycleLabels, formatDateTime, formatMoney } from '@/lib/format';
+import { show as showDomain } from '@/routes/admin/domains';
 import { cancel, index, pdf } from '@/routes/admin/invoices';
 import { store as recordPayment } from '@/routes/admin/invoices/payments';
 import { approve, reject } from '@/routes/admin/payments';
@@ -23,6 +24,14 @@ defineProps<{
         package_slug: string;
         cycle: string;
         server: string | null;
+    }[];
+    domain_orders: {
+        id: number;
+        domain_id: number | null;
+        action: string;
+        name: string;
+        years: number;
+        registrar: string;
     }[];
     payments: {
         id: number;
@@ -89,7 +98,7 @@ const statusLabels: Record<PaymentStatus, string> = {
         <InvoiceDocument :invoice="invoice" />
 
         <section
-            v-if="order_items.length"
+            v-if="order_items.length || domain_orders.length"
             class="rounded-lg border p-4 text-sm sm:p-6"
         >
             <h2 class="mb-3 font-medium">Order</h2>
@@ -97,6 +106,22 @@ const statusLabels: Record<PaymentStatus, string> = {
                 {{ item.plan_name }} ({{ item.package_slug }}),
                 {{ cycleLabels[item.cycle] }}, on
                 {{ item.server ?? 'a server that was removed' }}
+            </p>
+            <p
+                v-for="item in domain_orders"
+                :key="item.id"
+                class="wrap-anywhere"
+            >
+                {{ item.action }} of
+                <Link
+                    v-if="item.domain_id"
+                    :href="showDomain(item.domain_id)"
+                    class="font-medium underline underline-offset-4"
+                    >{{ item.name }}</Link
+                >
+                <template v-else>{{ item.name }}</template>, {{ item.years }}
+                {{ item.years === 1 ? 'year' : 'years' }}, registrar:
+                {{ item.registrar }}
             </p>
             <p v-if="coupon">Coupon: {{ coupon }}</p>
         </section>

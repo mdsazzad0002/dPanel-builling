@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Enums\OrderStatus;
+use App\Jobs\FulfilDomainOrder;
 use App\Jobs\FulfilOrderItem;
+use App\Models\DomainOrder;
 use App\Models\OrderItem;
 use Illuminate\Console\Command;
 
@@ -20,6 +22,10 @@ class FulfilOrdersCommand extends Command
             ->where('updated_at', '<', now()->subMinutes(10))
             ->whereHas('order', fn ($query) => $query->where('status', OrderStatus::Paid))
             ->get()->each(fn (OrderItem $item) => FulfilOrderItem::dispatch($item));
+        DomainOrder::query()->whereNull('fulfilled_at')->whereNull('error')->whereNotNull('domain_id')
+            ->where('updated_at', '<', now()->subMinutes(10))
+            ->whereHas('order', fn ($query) => $query->where('status', OrderStatus::Paid))
+            ->get()->each(fn (DomainOrder $item) => FulfilDomainOrder::dispatch($item));
 
         return self::SUCCESS;
     }

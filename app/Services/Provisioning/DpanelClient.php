@@ -7,6 +7,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 
 /**
  * One dPanel server's two APIs: the signed provisioning API (/api/whmcs/v1)
@@ -90,6 +91,67 @@ class DpanelClient
         $url = $this->signed('/api/whmcs/v1/sso', ['external_id' => $externalId])['url'] ?? null;
 
         return is_string($url) ? $url : throw new DpanelException('dPanel gave no login address.');
+    }
+
+    /** @return list<array<mixed>> every zone of the server, also those of other customers */
+    public function dnsZones(): array
+    {
+        return $this->list('/api/v1/dns/zones');
+    }
+
+    /** @return list<array<mixed>> */
+    public function dnsRecords(string $zone): array
+    {
+        return $this->list($this->recordsPath($zone));
+    }
+
+    /**
+     * @param  array<string, string|int>  $record
+     *
+     * @throws ValidationException with dPanel's own messages, as the other two
+     */
+    public function addDnsRecord(string $zone, array $record): void
+    {
+        $this->withToken('POST', $this->recordsPath($zone), $record);
+    }
+
+    /** @param array<string, string|int> $record */
+    public function updateDnsRecord(string $zone, int $id, array $record): void
+    {
+        $this->withToken('PUT', $this->recordsPath($zone)."/{$id}", $record);
+    }
+
+    public function deleteDnsRecord(string $zone, int $id): void
+    {
+        $this->withToken('DELETE', $this->recordsPath($zone)."/{$id}");
+    }
+
+    private function recordsPath(string $zone): string
+    {
+        return '/api/v1/dns/zones/'.rawurlencode($zone).'/records';
+    }
+
+    /** @return list<array<mixed>> */
+    private function list(string $path): array
+    {
+        $response = $this->withToken('GET', $path);
+        $data = $response->json('data');
+
+        return is_array($data) ? array_values(array_filter($data, is_array(...))) : throw $this->failure($response);
+    }
+
+    /** @param array<string, string|int> $payload */
+    private function withToken(string $method, string $path, array $payload = []): Response
+    {
+        $response = $this->send(fn (PendingRequest $http) => $http->withToken((string) $this->server->api_token)
+            ->send($method, $this->url($path), $payload === [] ? [] : ['json' => $payload]));
+
+        $errors = $response->status() === 422 ? $response->json('errors') : null;
+        if (is_array($errors) && $errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $response->successful() ? $response : throw $this->failure($response);
     }
 
     /**

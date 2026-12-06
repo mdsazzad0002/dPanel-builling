@@ -104,7 +104,7 @@ class DashboardTest extends TestCase
         Server::factory()->create(['is_active' => false])->forceFill(['status' => 'down'])->save();
 
         $this->actingAs(User::factory()->admin()->create())->get(route('dashboard'))->assertInertia(fn ($page) => $page
-            ->where('staff', ['review' => 1, 'attention' => 1, 'overdue' => 2, 'servers' => 2])
+            ->where('staff', ['review' => 1, 'attention' => 1, 'overdue' => 2, 'servers' => 2, 'domains' => 0])
             ->has('invoices', 0)->has('services', 0));
     }
 

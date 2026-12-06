@@ -11,27 +11,33 @@ import {
     Wrench,
 } from '@lucide/vue';
 import { computed } from 'vue';
+import DomainStatusBadge from '@/components/DomainStatusBadge.vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
 import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { cycleLabels, formatDate, formatMoney } from '@/lib/format';
 import { dashboard, home } from '@/routes';
+import { index as adminDomains } from '@/routes/admin/domains';
 import { index as adminInvoices } from '@/routes/admin/invoices';
 import { index as adminServers } from '@/routes/admin/servers';
 import { index as adminServices } from '@/routes/admin/services';
+import { index as allDomains, show as showDomain } from '@/routes/domains';
 import { index as allInvoices, show as showInvoice } from '@/routes/invoices';
 import { index as allServices, show as showService } from '@/routes/services';
 import type { InvoiceRow } from '@/types/billing';
+import type { DomainRow } from '@/types/domain';
 import type { ServiceRow } from '@/types/service';
 
 const props = defineProps<{
     unpaid_count: number;
     invoices: (InvoiceRow & { balance: number; in_review: boolean })[];
     services: ServiceRow[];
+    domains: DomainRow[];
     /** Only for admins. */
     staff: {
         review: number;
         attention: number;
+        domains: number;
         overdue: number;
         servers: number;
     } | null;
@@ -57,10 +63,16 @@ const summary = computed(() => {
             : `You have ${props.unpaid_count} unpaid invoices.`;
     }
 
-    return props.services.length
+    return props.services.length || props.domains.length
         ? 'You have nothing to pay right now.'
         : `Welcome to ${page.props.name}.`;
 });
+
+const showsEmpty = computed(
+    () =>
+        !props.services.length &&
+        (props.invoices.length ? !props.domains.length : !props.staff),
+);
 
 // One main button: the invoice to pay first.
 const payFirst = computed(
@@ -84,6 +96,12 @@ const staffTiles = computed(() =>
                   count: props.staff.attention,
                   icon: Wrench,
                   href: adminServices({ query: { filter: 'attention' } }),
+              },
+              {
+                  label: 'Domains to do',
+                  count: props.staff.domains,
+                  icon: Globe,
+                  href: adminDomains({ query: { filter: 'attention' } }),
               },
               {
                   label: 'Overdue invoices',
@@ -117,8 +135,12 @@ const staffTiles = computed(() =>
 
         <section v-if="staff" aria-labelledby="staff-title">
             <h2 id="staff-title" class="mb-3 font-medium">For the staff</h2>
-            <ul class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <li v-for="tile in staffTiles" :key="tile.label">
+            <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                <li
+                    v-for="tile in staffTiles"
+                    :key="tile.label"
+                    class="last:col-span-2 sm:last:col-span-1"
+                >
                     <Link
                         :href="tile.href"
                         class="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs transition-colors outline-none hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -261,7 +283,7 @@ const staffTiles = computed(() =>
                         <span
                             class="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 sm:flex"
                         >
-                            <Globe class="size-5" aria-hidden="true" />
+                            <Server class="size-5" aria-hidden="true" />
                         </span>
                         <span class="min-w-0 flex-1">
                             <span
@@ -301,7 +323,62 @@ const staffTiles = computed(() =>
         </section>
 
         <section
-            v-else-if="!staff || invoices.length"
+            v-if="domains.length"
+            aria-labelledby="domains-title"
+            class="overflow-hidden rounded-xl border bg-card shadow-xs"
+        >
+            <div
+                class="flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-6"
+            >
+                <h2 id="domains-title" class="font-medium">Your domains</h2>
+                <Button variant="ghost" size="sm" as-child>
+                    <Link :href="allDomains()">All domains</Link>
+                </Button>
+            </div>
+            <ul class="divide-y">
+                <li v-for="domain in domains" :key="domain.id">
+                    <Link
+                        :href="showDomain(domain.id)"
+                        class="group flex items-center gap-4 px-4 py-4 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset sm:px-6"
+                    >
+                        <span
+                            class="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 sm:flex"
+                        >
+                            <Globe class="size-5" aria-hidden="true" />
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span
+                                class="flex flex-wrap items-center gap-x-3 gap-y-1"
+                            >
+                                <span
+                                    class="min-w-0 font-medium wrap-anywhere"
+                                    >{{ domain.name }}</span
+                                >
+                                <DomainStatusBadge :status="domain.status" />
+                            </span>
+                            <span
+                                v-if="domain.expires_at"
+                                class="mt-1 block text-sm text-muted-foreground"
+                            >
+                                {{
+                                    domain.status === 'expired'
+                                        ? 'Ended'
+                                        : 'Ends'
+                                }}
+                                {{ formatDate(domain.expires_at) }}
+                            </span>
+                        </span>
+                        <ChevronRight
+                            class="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                        />
+                    </Link>
+                </li>
+            </ul>
+        </section>
+
+        <section
+            v-if="showsEmpty"
             class="flex flex-col items-center rounded-xl border bg-card px-6 py-12 text-center shadow-xs"
         >
             <span
@@ -311,10 +388,10 @@ const staffTiles = computed(() =>
             </span>
             <template v-if="invoices.length">
                 <h2 class="mt-4 text-lg font-medium">
-                    Your hosting will be here
+                    Your order will be here
                 </h2>
                 <p class="mt-1 max-w-sm text-sm text-muted-foreground">
-                    We set it up as soon as your order is paid.
+                    We start on it as soon as it is paid.
                 </p>
             </template>
             <template v-else>

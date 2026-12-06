@@ -10,6 +10,7 @@ import {
     Gauge,
     Globe,
     HardDrive,
+    ListTree,
     Mail,
     Server,
 } from '@lucide/vue';
@@ -26,6 +27,7 @@ import {
 } from '@/lib/format';
 import { show as showInvoice } from '@/routes/invoices';
 import { index, login, upgrade } from '@/routes/services';
+import { index as dnsIndex } from '@/routes/services/dns';
 import type { InvoiceRow } from '@/types/billing';
 import type { PackageLimits } from '@/types/plan';
 import type { ServiceRow } from '@/types/service';
@@ -142,23 +144,33 @@ const notice = computed(() => {
                         />
                     </div>
                 </div>
-                <Form
+                <div
                     v-if="service.status === 'active'"
-                    v-bind="login.form(service.id)"
-                    class="w-full sm:w-auto"
-                    v-slot="{ processing }"
+                    class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row-reverse"
                 >
-                    <Button
-                        type="submit"
-                        size="lg"
-                        class="w-full"
-                        :disabled="processing"
+                    <Form
+                        v-bind="login.form(service.id)"
+                        class="w-full sm:w-auto"
+                        v-slot="{ processing }"
                     >
-                        <Spinner v-if="processing" />
-                        <ExternalLink v-else aria-hidden="true" />
-                        Open control panel
+                        <Button
+                            type="submit"
+                            size="lg"
+                            class="w-full"
+                            :disabled="processing"
+                        >
+                            <Spinner v-if="processing" />
+                            <ExternalLink v-else aria-hidden="true" />
+                            Open control panel
+                        </Button>
+                    </Form>
+                    <Button variant="outline" size="lg" as-child>
+                        <Link :href="dnsIndex(service.id)">
+                            <ListTree aria-hidden="true" />
+                            DNS records
+                        </Link>
                     </Button>
-                </Form>
+                </div>
             </div>
             <dl class="grid gap-5 border-t p-5 text-sm sm:grid-cols-3 sm:px-6">
                 <div>

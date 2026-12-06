@@ -1,0 +1,299 @@
+<script setup lang="ts">
+import { Form, Head, Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { edit as domainSettings } from '@/routes/admin/domain-settings';
+import { destroy, index, store, update } from '@/routes/admin/tlds';
+
+type Prices = { register: string; renew: string; transfer: string };
+
+const props = defineProps<{
+    tld: {
+        id: number;
+        name: string;
+        registrar: string;
+        max_years: number;
+        is_active: boolean;
+        sort_order: number;
+        prices: Partial<Record<string, Prices>>;
+        is_used: boolean;
+    } | null;
+    registrars: { key: string; name: string; is_enabled: boolean }[];
+    currencies: string[];
+}>();
+
+defineOptions({
+    layout: { breadcrumbs: [{ title: 'Domain prices', href: index() }] },
+});
+
+const title = props.tld ? `Edit .${props.tld.name}` : 'Add ending';
+const action = props.tld ? update.form(props.tld.id) : store.form();
+
+const actions: { key: keyof Prices; label: string }[] = [
+    { key: 'register', label: 'Register' },
+    { key: 'renew', label: 'Renew' },
+    { key: 'transfer', label: 'Transfer (optional)' },
+];
+
+const registrar = ref(props.tld?.registrar ?? '');
+const chosen = computed(() =>
+    props.registrars.find((item) => item.key === registrar.value),
+);
+
+const control =
+    'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
+</script>
+
+<template>
+    <Head :title="title" />
+
+    <div class="max-w-3xl px-4 py-6">
+        <Heading
+            :title="title"
+            description="Where it is registered, and what one year costs"
+        />
+
+        <Form v-bind="action" class="space-y-6" v-slot="{ errors, processing }">
+            <section
+                class="space-y-6 rounded-xl border bg-card p-4 shadow-xs sm:p-6"
+            >
+                <div v-if="!tld" class="grid gap-2">
+                    <Label for="name">Ending</Label>
+                    <Input
+                        id="name"
+                        name="name"
+                        class="sm:max-w-xs"
+                        placeholder=".com"
+                        required
+                        maxlength="64"
+                        autocapitalize="none"
+                        autocomplete="off"
+                        spellcheck="false"
+                    />
+                    <p class="text-sm text-muted-foreground">
+                        Like .com or .com.bd. It cannot be changed later.
+                    </p>
+                    <InputError :message="errors.name" />
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="registrar">Registrar</Label>
+                    <select
+                        id="registrar"
+                        v-model="registrar"
+                        name="registrar"
+                        required
+                        :class="control"
+                    >
+                        <option value="" disabled>Choose a registrar</option>
+                        <option
+                            v-if="registrar && !chosen"
+                            :value="registrar"
+                            disabled
+                        >
+                            {{ registrar }} (no longer there)
+                        </option>
+                        <option
+                            v-for="item in registrars"
+                            :key="item.key"
+                            :value="item.key"
+                        >
+                            {{ item.name
+                            }}{{ item.is_enabled ? '' : ' (switched off)' }}
+                        </option>
+                    </select>
+                    <p
+                        v-if="chosen && !chosen.is_enabled"
+                        class="text-sm text-amber-700 dark:text-amber-300"
+                    >
+                        This registrar is switched off, so the ending is not for
+                        sale until you turn it on in
+                        <Link
+                            :href="domainSettings()"
+                            class="underline underline-offset-4"
+                            >Domain settings</Link
+                        >.
+                    </p>
+                    <p v-else class="text-sm text-muted-foreground">
+                        {{
+                            tld
+                                ? 'A change counts for new orders. Domains you already have stay where they are.'
+                                : 'With "By hand", your staff register each domain themselves.'
+                        }}
+                    </p>
+                    <InputError :message="errors.registrar" />
+                </div>
+
+                <div class="grid gap-6 sm:grid-cols-2">
+                    <div class="grid content-start gap-2">
+                        <Label for="max_years">Most years in one order</Label>
+                        <Input
+                            id="max_years"
+                            name="max_years"
+                            type="number"
+                            min="1"
+                            max="10"
+                            required
+                            :default-value="tld?.max_years ?? 10"
+                        />
+                        <InputError :message="errors.max_years" />
+                    </div>
+                    <div class="grid content-start gap-2">
+                        <Label for="sort_order">Position in the store</Label>
+                        <Input
+                            id="sort_order"
+                            name="sort_order"
+                            type="number"
+                            min="0"
+                            max="10000"
+                            :default-value="tld?.sort_order ?? 0"
+                        />
+                        <p class="text-sm text-muted-foreground">
+                            The lowest number comes first.
+                        </p>
+                        <InputError :message="errors.sort_order" />
+                    </div>
+                </div>
+            </section>
+
+            <section class="rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+                <h3 class="font-medium">Prices for one year</h3>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    Without tax. Leave a currency empty if you do not sell in
+                    it, and Transfer empty if you do not take transfers.
+                </p>
+                <InputError class="mt-3" :message="errors.prices" />
+                <div class="mt-5 divide-y">
+                    <fieldset
+                        v-for="currency in currencies"
+                        :key="currency"
+                        class="py-5 first:pt-0 last:pb-0"
+                    >
+                        <legend class="sr-only">{{ currency }}</legend>
+                        <div
+                            class="grid gap-4 sm:grid-cols-[3rem_repeat(3,minmax(0,1fr))]"
+                        >
+                            <span
+                                class="text-sm font-semibold sm:pt-8"
+                                aria-hidden="true"
+                                >{{ currency }}</span
+                            >
+                            <div
+                                v-for="item in actions"
+                                :key="item.key"
+                                class="grid content-start gap-2"
+                            >
+                                <Label
+                                    :for="`${currency}-${item.key}`"
+                                    class="font-normal text-muted-foreground"
+                                    >{{ item.label }}</Label
+                                >
+                                <Input
+                                    :id="`${currency}-${item.key}`"
+                                    :name="`prices[${currency}][${item.key}]`"
+                                    :default-value="
+                                        tld?.prices[currency]?.[item.key]
+                                    "
+                                    class="tabular-nums"
+                                    inputmode="decimal"
+                                    autocomplete="off"
+                                />
+                                <InputError
+                                    :message="
+                                        errors[`prices.${currency}.${item.key}`]
+                                    "
+                                />
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+            </section>
+
+            <div class="rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+                <Label class="flex items-start gap-3" for="is_active">
+                    <Checkbox
+                        id="is_active"
+                        name="is_active"
+                        :default-value="tld?.is_active ?? true"
+                    />
+                    <span class="grid gap-1.5">
+                        For sale
+                        <span
+                            class="text-sm leading-normal font-normal text-muted-foreground"
+                            >When off, nobody can order it, but customers can
+                            still renew their domains.</span
+                        >
+                    </span>
+                </Label>
+                <InputError class="mt-2" :message="errors.is_active" />
+            </div>
+
+            <div class="flex gap-2">
+                <Button type="submit" :disabled="processing">{{
+                    tld ? 'Save' : 'Add ending'
+                }}</Button>
+                <Button variant="outline" as-child>
+                    <Link :href="index()">Cancel</Link>
+                </Button>
+            </div>
+        </Form>
+
+        <section v-if="tld" class="mt-10 border-t pt-6">
+            <h3 class="font-medium">Delete this ending</h3>
+            <p v-if="tld.is_used" class="mt-1 text-sm text-muted-foreground">
+                Not possible: domains or open orders use it, and renewals need
+                its price. To stop selling it, turn off "For sale".
+            </p>
+            <template v-else>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    No domain uses it, so it can go.
+                </p>
+                <Dialog>
+                    <DialogTrigger as-child>
+                        <Button variant="destructive" class="mt-4"
+                            >Delete ending</Button
+                        >
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogTitle>Delete .{{ tld.name }}?</DialogTitle>
+                        <DialogDescription>
+                            The ending and its prices are deleted.
+                        </DialogDescription>
+                        <Form
+                            v-bind="destroy.form(tld.id)"
+                            v-slot="{ processing }"
+                        >
+                            <DialogFooter class="gap-2">
+                                <DialogClose as-child>
+                                    <Button variant="secondary" type="button"
+                                        >Cancel</Button
+                                    >
+                                </DialogClose>
+                                <Button
+                                    type="submit"
+                                    variant="destructive"
+                                    :disabled="processing"
+                                    >Delete ending</Button
+                                >
+                            </DialogFooter>
+                        </Form>
+                    </DialogContent>
+                </Dialog>
+            </template>
+        </section>
+    </div>
+</template>

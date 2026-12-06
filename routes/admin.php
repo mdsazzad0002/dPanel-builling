@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\BillingSettingController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\DomainController;
+use App\Http\Controllers\Admin\DomainSettingController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\LoginSettingController;
 use App\Http\Controllers\Admin\PaymentController;
@@ -9,6 +11,7 @@ use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\TldController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('admin.')->group(function () {
@@ -33,6 +36,19 @@ Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('a
     Route::post('services/{service}/restore', [ServiceController::class, 'restore'])->name('services.restore');
     Route::post('services/{service}/terminate', [ServiceController::class, 'terminate'])->name('services.terminate');
     Route::post('services/{service}/plan', [ServiceController::class, 'changePlan'])->name('services.plan');
+
+    Route::get('domains', [DomainController::class, 'index'])->name('domains.index');
+    Route::get('domains/{domain}', [DomainController::class, 'show'])->name('domains.show');
+    Route::post('domains/{domain}/sync', [DomainController::class, 'sync'])->middleware('throttle:20,1')->name('domains.sync');
+    Route::post('domains/{domain}/close', [DomainController::class, 'close'])->name('domains.close');
+    Route::put('domains/{domain}/nameservers', [DomainController::class, 'nameservers'])->name('domains.nameservers');
+    Route::post('domain-orders/{order}/retry', [DomainController::class, 'retry'])->name('domain-orders.retry');
+    Route::post('domain-orders/{order}/done', [DomainController::class, 'done'])->name('domain-orders.done');
+    Route::resource('tlds', TldController::class)->except('show');
+    Route::get('domain-settings', [DomainSettingController::class, 'edit'])->name('domain-settings.edit');
+    Route::put('domain-settings', [DomainSettingController::class, 'update'])->name('domain-settings.update');
+    Route::put('domain-settings/registrars/{registrar}', [DomainSettingController::class, 'registrar'])->name('domain-settings.registrar');
+    Route::post('domain-settings/registrars/{registrar}/test', [DomainSettingController::class, 'test'])->middleware('throttle:10,1')->name('domain-settings.test');
 
     Route::get('billing', [BillingSettingController::class, 'edit'])->name('billing.edit');
     Route::put('billing', [BillingSettingController::class, 'update'])->name('billing.update');

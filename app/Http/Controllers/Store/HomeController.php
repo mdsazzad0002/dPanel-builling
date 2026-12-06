@@ -8,13 +8,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\Setting;
+use App\Services\Domains\RegistrarManager;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class HomeController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, RegistrarManager $registrars): Response
     {
         $plans = Plan::query()->where('is_public', true)->with(['prices', 'servers.packages'])
             ->orderBy('sort_order')->orderBy('name')->get()
@@ -34,6 +35,7 @@ class HomeController extends Controller
             'currency' => $currency->value,
             'currencies' => $currencies,
             'cycles' => array_map(fn (BillingCycle $cycle) => ['value' => $cycle->value, 'months' => $cycle->months()], BillingCycle::cases()),
+            'sells_domains' => $registrars->tldsForSale()->isNotEmpty(),
         ]);
     }
 

@@ -2,10 +2,14 @@
 
 namespace App\Services\Billing;
 
+use App\Enums\DomainAction;
+use App\Enums\DomainStatus;
 use App\Enums\OrderItemKind;
 use App\Enums\OrderStatus;
 use App\Enums\ServiceStatus;
+use App\Jobs\FulfilDomainOrder;
 use App\Jobs\FulfilOrderItem;
+use App\Models\Domain;
 use App\Models\Order;
 use App\Models\Service;
 use Illuminate\Support\Str;
@@ -35,6 +39,22 @@ class OrderFulfiller
                 $item->update(['service_id' => $service->id]);
             }
             FulfilOrderItem::dispatch($item)->afterCommit();
+        }
+
+        foreach ($order->domainOrders as $item) {
+            if ($item->action !== DomainAction::Renew && $item->domain_id === null) {
+                $domain = new Domain([
+                    'tld_id' => $item->tld_id,
+                    'name' => $item->name,
+                    'registrar' => $item->registrar,
+                    'status' => DomainStatus::Pending,
+                    'currency' => $order->currency,
+                ]);
+                $domain->user_id = $order->user_id;
+                $domain->save();
+                $item->update(['domain_id' => $domain->id]);
+            }
+            FulfilDomainOrder::dispatch($item)->afterCommit();
         }
     }
 }

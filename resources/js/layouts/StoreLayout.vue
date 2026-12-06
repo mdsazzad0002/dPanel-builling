@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import AppLogo from '@/components/AppLogo.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard, home, login, register } from '@/routes';
+import { search } from '@/routes/domains';
 
 const page = usePage();
 const year = new Date().getFullYear();
@@ -20,6 +21,19 @@ const year = new Date().getFullYear();
                 >
                     <AppLogo />
                 </Link>
+                <!-- On a phone the search box of the home page does this. -->
+                <nav
+                    v-if="page.props.sells_domains"
+                    class="mr-auto hidden items-center gap-1 sm:ml-4 sm:flex"
+                    aria-label="Store"
+                >
+                    <Button variant="ghost" as-child>
+                        <Link :href="home()">Hosting</Link>
+                    </Button>
+                    <Button variant="ghost" as-child>
+                        <Link :href="search()">Domains</Link>
+                    </Button>
+                </nav>
                 <nav
                     class="flex shrink-0 items-center gap-1 sm:gap-2"
                     aria-label="Account"

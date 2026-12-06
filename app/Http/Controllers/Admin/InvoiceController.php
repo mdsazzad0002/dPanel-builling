@@ -6,12 +6,14 @@ use App\Concerns\PresentsInvoices;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
+use App\Models\DomainOrder;
 use App\Models\Invoice;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Services\Billing\BillingException;
 use App\Services\Billing\InvoicePdf;
 use App\Services\Billing\PaymentRecorder;
+use App\Services\Domains\RegistrarManager;
 use App\Services\Payments\GatewayManager;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,9 +56,9 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function show(Invoice $invoice, GatewayManager $gateways): Response
+    public function show(Invoice $invoice, GatewayManager $gateways, RegistrarManager $registrars): Response
     {
-        $invoice->load(['items', 'order.items.server', 'payments']);
+        $invoice->load(['items', 'order.items.server', 'order.domainOrders', 'payments']);
         $names = array_map(fn ($gateway) => $gateway->name(), $gateways->all());
 
         return Inertia::render('admin/invoices/Show', [
@@ -64,6 +66,11 @@ class InvoiceController extends Controller
             'coupon' => $invoice->order?->coupon_code,
             'order_items' => $invoice->order?->items->map(fn (OrderItem $item) => [
                 ...$item->only(['id', 'plan_name', 'package_slug', 'cycle']), 'server' => $item->server?->name,
+            ]) ?? [],
+            'domain_orders' => $invoice->order?->domainOrders->map(fn (DomainOrder $item) => [
+                ...$item->only(['id', 'domain_id', 'name', 'years']),
+                'action' => $item->action->label(),
+                'registrar' => ($registrars->all()[$item->registrar] ?? null)?->name() ?? $item->registrar,
             ]) ?? [],
             'payments' => $invoice->payments->sortByDesc('id')->values()->map(fn (Payment $payment) => [
                 ...$payment->only(['id', 'gateway', 'status', 'amount', 'currency', 'reference', 'transaction_id', 'customer_reference', 'note']),

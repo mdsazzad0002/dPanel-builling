@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Currency $currency
  * @property int $total
  * @property-read Collection<int, OrderItem> $items
+ * @property-read Collection<int, DomainOrder> $domainOrders
  */
 #[Fillable(['coupon_id', 'coupon_code', 'status', 'currency', 'total'])]
 class Order extends Model
@@ -32,5 +33,11 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    /** @return HasMany<DomainOrder, $this> */
+    public function domainOrders(): HasMany
+    {
+        return $this->hasMany(DomainOrder::class);
     }
 }

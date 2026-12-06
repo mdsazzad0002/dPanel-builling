@@ -91,6 +91,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasMany(Invoice::class);
     }
 
+    /** @return HasMany<Domain, $this> */
+    public function domains(): HasMany
+    {
+        return $this->hasMany(Domain::class);
+    }
+
     /** @return HasMany<Service, $this> */
     public function services(): HasMany
     {

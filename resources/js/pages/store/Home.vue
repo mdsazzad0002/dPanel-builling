@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import { Check, Package } from '@lucide/vue';
+import { Form, Head, Link, usePage } from '@inertiajs/vue3';
+import { Check, Package, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cycleLabels, formatMoney, formatStorage } from '@/lib/format';
 import { home } from '@/routes';
 import { show as checkout } from '@/routes/checkout';
+import { search } from '@/routes/domains';
 import type { PackageLimits, StorePlan } from '@/types/plan';
 
 const props = defineProps<{
@@ -13,6 +15,7 @@ const props = defineProps<{
     currency: string;
     currencies: string[];
     cycles: { value: string; months: number }[];
+    sells_domains: boolean;
 }>();
 
 const page = usePage();
@@ -92,6 +95,36 @@ function limitLines(limits: PackageLimits): string[] {
             >
                 Choose a plan and how often you want to pay, then order online.
             </p>
+            <div v-if="sells_domains" class="mx-auto mt-8 max-w-xl">
+                <Form
+                    v-bind="search.form()"
+                    role="search"
+                    class="flex gap-2 rounded-xl border bg-card p-2 shadow-xs"
+                    v-slot="{ processing }"
+                >
+                    <Input
+                        name="q"
+                        type="search"
+                        required
+                        maxlength="255"
+                        placeholder="example.com"
+                        aria-label="Domain name"
+                        autocapitalize="none"
+                        autocomplete="off"
+                        spellcheck="false"
+                        class="h-10 border-0 bg-transparent text-base shadow-none md:text-base dark:bg-transparent"
+                    />
+                    <Button type="submit" size="lg" :disabled="processing">
+                        <Search aria-hidden="true" />
+                        Search
+                    </Button>
+                </Form>
+                <Link
+                    :href="search()"
+                    class="mt-3 inline-block rounded-md text-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >See all domain prices</Link
+                >
+            </div>
         </div>
     </section>
 

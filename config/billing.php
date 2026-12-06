@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\Domains\ManualRegistrar;
+use App\Services\Domains\ResellerClubRegistrar;
 use App\Services\Payments\ManualGateway;
 use App\Services\Payments\PayPalGateway;
 use App\Services\Payments\SslCommerzGateway;
@@ -35,6 +37,15 @@ return [
         ManualGateway::class,
         SslCommerzGateway::class,
         PayPalGateway::class,
+    ],
+
+    /*
+    | Every place where domains can be registered. Each domain ending has one
+    | of them, so they can be used next to each other.
+    */
+    'registrars' => [
+        ManualRegistrar::class,
+        ResellerClubRegistrar::class,
     ],
 
 ];
