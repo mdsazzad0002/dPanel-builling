@@ -17,6 +17,7 @@ use App\Services\Provisioning\ProvisioningException;
 use App\Services\Provisioning\ServiceManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,6 +49,11 @@ class ServiceController extends Controller
                 'suspend_reason' => $service->status === ServiceStatus::Suspended ? $service->suspend_reason : null,
                 'delete_after' => $service->status === ServiceStatus::Terminated ? $service->delete_after?->toIso8601String() : null,
             ],
+            'vps' => $service->isVps() ? $this->vps($service) : null,
+            // Asked from Proxmox after the page is shown: it can take a moment.
+            'vps_state' => $service->isVps() && $service->status === ServiceStatus::Active && $service->vm_id !== null
+                ? Inertia::defer(fn () => $this->vpsState($service, $manager))
+                : null,
             'renewal' => $this->renewal($request, $manager->openRenewal($service)),
             'is_suspended_for_payment' => $service->status === ServiceStatus::Suspended && $service->suspended_for_invoice_id !== null,
             'open_upgrade' => $canChange ? $this->openUpgrade($request, $manager->openUpgrade($service)) : null,
@@ -82,6 +88,33 @@ class ServiceController extends Controller
         }
     }
 
+    public function power(Request $request, int $service, ServiceManager $manager): RedirectResponse
+    {
+        $service = $this->own($request, $service);
+        $done = [
+            'start' => __('Your server is starting.'),
+            'stop' => __('Your server was turned off.'),
+            'shutdown' => __('Your server is shutting down.'),
+            'reboot' => __('Your server is restarting.'),
+        ];
+        $action = $request->validate(['action' => ['required', 'string', Rule::in(array_keys($done))]])['action'];
+        if (! $service->isVps() || $service->status !== ServiceStatus::Active) {
+            throw ValidationException::withMessages(['service' => __('Your server can be started and stopped only while it is active.')]);
+        }
+
+        try {
+            $manager->power($service, $action, $request->user());
+        } catch (BillingException $e) {
+            throw ValidationException::withMessages(['service' => $e->getMessage()]);
+        } catch (ProvisioningException $e) {
+            report($e);
+            throw ValidationException::withMessages(['service' => __('Your server does not answer right now. Try again in a minute.')]);
+        }
+        Inertia::flash('toast', ['type' => 'success', 'message' => $done[$action]]);
+
+        return to_route('services.show', $service->id);
+    }
+
     public function upgrade(Request $request, int $service, ServiceUpgrader $upgrader): RedirectResponse
     {
         $service = $this->own($request, $service);
@@ -99,7 +132,7 @@ class ServiceController extends Controller
 
     private function own(Request $request, int $service): Service
     {
-        return $request->user()->services()->with('server.packages')->findOrFail($service);
+        return $request->user()->services()->with(['server.packages', 'ipAddress'])->findOrFail($service);
     }
 
     /** @return array<string, mixed> */
@@ -114,7 +147,42 @@ class ServiceController extends Controller
     /** @return array<string, mixed>|null */
     private function limits(?ServerPackage $package): ?array
     {
-        return $package?->only(['storage_mb', 'websites', 'databases', 'mailboxes', 'bandwidth_gb']);
+        if ($package === null) {
+            return null;
+        }
+        $limits = $package->only(['storage_mb', 'websites', 'databases', 'mailboxes', 'bandwidth_gb']);
+
+        // A VPS package also has cores and memory.
+        return $package->cpu_cores === null ? $limits : $limits + $package->only(['cpu_cores', 'memory_mb']);
+    }
+
+    /** @return array<string, mixed> how to reach the virtual server */
+    private function vps(Service $service): array
+    {
+        $isReady = $service->status === ServiceStatus::Active;
+
+        return [
+            'hostname' => $service->hostname,
+            'os' => $service->server?->templates()[(string) $service->os]['name'] ?? null,
+            'ip_address' => $service->ipAddress?->address,
+            'username' => 'root',
+            // Their own server: it is theirs to see, and only while it runs.
+            'root_password' => $isReady ? $service->root_password : null,
+        ];
+    }
+
+    /** @return array<string, mixed>|null null when Proxmox does not answer */
+    private function vpsState(Service $service, ServiceManager $manager): ?array
+    {
+        try {
+            return $manager->vpsState($service);
+        } catch (ProvisioningException $e) {
+            report($e);
+
+            return null;
+        } catch (BillingException) {
+            return null;
+        }
     }
 
     /** @return array<string, mixed>|null the unpaid invoice of the next cycle */

@@ -40,7 +40,9 @@ class CheckoutController extends Controller
         $quote = Quote::for($price, $problem === null ? $coupon : null);
 
         return Inertia::render('store/Checkout', [
-            'plan' => $plan->only(['id', 'name', 'description']),
+            'plan' => [...$plan->only(['id', 'name', 'description']), 'limits' => $plan->limits()],
+            // For a VPS the customer chooses the system and may name the server.
+            'operating_systems' => $plan->isVps() ? collect($plan->operatingSystems())->map(fn (string $name, string $key) => ['key' => $key, 'name' => $name])->values() : null,
             'prices' => $prices->map(fn (PlanPrice $price) => $price->only(['cycle', 'amount', 'setup_fee'])),
             'currency' => $currency->value,
             'cycle' => $price->cycle->value,
@@ -71,6 +73,7 @@ class CheckoutController extends Controller
                 $request->string('coupon')->trim()->toString() ?: null,
                 $request->integer('total'),
                 $request->details(),
+                $request->options(),
             );
         } catch (BillingException $e) {
             throw ValidationException::withMessages(['order' => $e->getMessage()]);
@@ -82,6 +85,6 @@ class CheckoutController extends Controller
     private function mustBeForSale(Plan $plan): void
     {
         $plan->load(['prices', 'servers.packages']);
-        abort_if(! $plan->is_public || $plan->limits() === null || $plan->prices->isEmpty(), 404);
+        abort_if(! $plan->is_public || ! $plan->canBeMade() || $plan->prices->isEmpty(), 404);
     }
 }

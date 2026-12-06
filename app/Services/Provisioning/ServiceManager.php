@@ -138,6 +138,50 @@ class ServiceManager
         return $this->provisioner($service)->loginUrl($service);
     }
 
+    /**
+     * How a virtual server is doing now.
+     *
+     * @return array<string, mixed>
+     */
+    public function vpsState(Service $service): array
+    {
+        return $this->vps($service)->state($service);
+    }
+
+    /**
+     * Starts, stops or restarts a virtual server. Only while it is active: a
+     * suspended one stays off.
+     *
+     * @param  'start'|'stop'|'shutdown'|'reboot'  $action
+     */
+    public function power(Service $service, string $action, User $by): void
+    {
+        $this->exclusively($service, function (Service $service) use ($action, $by): void {
+            $this->mustBe($service, ServiceStatus::Active);
+            $this->vps($service)->power($service, $action);
+            $service->events()->create(['user_id' => $by->id, 'action' => "power_{$action}"]);
+        });
+    }
+
+    /** Deletes the VM of a terminated service once the days to restore it are over. */
+    public function purgeVps(Service $service): void
+    {
+        $this->exclusively($service, function (Service $service): void {
+            if ($service->status !== ServiceStatus::Terminated || ($service->delete_after?->isFuture() ?? true)) {
+                return;
+            }
+            $this->vps($service)->destroy($service);
+            $service->events()->create(['action' => 'deleted', 'note' => 'The virtual server and its disk were deleted.']);
+        });
+    }
+
+    private function vps(Service $service): ProxmoxProvisioner
+    {
+        $provisioner = $this->provisioner($service);
+
+        return $provisioner instanceof ProxmoxProvisioner ? $provisioner : throw new BillingException(__('This service is not a virtual server.'));
+    }
+
     /** An upgrade that waits for its payment, or is paid and not done yet. */
     public function openUpgrade(Service $service): ?OrderItem
     {

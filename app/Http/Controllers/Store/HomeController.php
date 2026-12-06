@@ -26,7 +26,7 @@ class HomeController extends Controller
     {
         $plans = Plan::query()->where('is_public', true)->with(['prices', 'servers.packages'])
             ->orderBy('sort_order')->orderBy('name')->get()
-            ->filter(fn (Plan $plan) => $plan->limits() !== null);
+            ->filter(fn (Plan $plan) => $plan->canBeMade());
         $currencies = $plans->flatMap(fn (Plan $plan) => $plan->prices->map(fn (PlanPrice $price) => $price->currency->value))
             ->unique()->sort()->values();
         $currency = $this->currency($request, array_values($currencies->all()));

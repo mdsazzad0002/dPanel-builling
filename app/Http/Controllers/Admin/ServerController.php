@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ServerType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ServerRequest;
+use App\Models\IpAddress;
 use App\Models\OrderItem;
 use App\Models\Server;
 use App\Models\ServerCheck;
+use App\Models\ServerPackage;
+use App\Models\Service;
 use App\Services\Monitoring\ServerMonitor;
-use App\Services\Provisioning\DpanelException;
 use App\Services\Provisioning\PackageSync;
+use App\Services\Provisioning\ProvisioningException;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,16 +29,16 @@ class ServerController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render('admin/servers/Edit', ['server' => null, 'hostname' => config('billing.hostname')]);
+        return Inertia::render('admin/servers/Edit', ['server' => null, ...$this->formOptions()]);
     }
 
     public function store(ServerRequest $request, ServerMonitor $monitor, PackageSync $packages): RedirectResponse
     {
         $server = Server::query()->create($request->serverData());
         $response = $this->checked($server, $monitor, __('Server added.'));
-        if ($server->is_active) {
+        if ($server->is_active && ! $server->isProxmox()) {
             // The check has already reported a server that does not answer.
-            rescue(fn () => $packages->sync($server), report: fn (\Throwable $e) => ! $e instanceof DpanelException);
+            rescue(fn () => $packages->sync($server), report: fn (\Throwable $e) => ! $e instanceof ProvisioningException);
         }
 
         return $response;
@@ -44,7 +48,15 @@ class ServerController extends Controller
     {
         return Inertia::render('admin/servers/Show', [
             'server' => $this->present($server->load('latestCheck')),
-            'packages' => $server->packages->map->only(['id', 'slug', 'name', 'storage_mb', 'websites', 'databases', 'mailboxes', 'bandwidth_gb'])->values(),
+            'packages' => $server->packages->map(fn (ServerPackage $package) => [
+                ...$package->only(['id', 'slug', 'name', 'cpu_cores', 'memory_mb', 'storage_mb', 'websites', 'databases', 'mailboxes', 'bandwidth_gb']),
+                'in_use' => $server->isProxmox() && $this->packageInUse($server, $package),
+            ])->values(),
+            'ip_addresses' => $server->isProxmox() ? $server->ipAddresses()->with('service.user')->get()->map(fn (IpAddress $address) => [
+                ...$address->only(['id', 'address', 'prefix', 'gateway', 'service_id']),
+                'customer' => $address->service?->user->name,
+            ]) : [],
+            'templates' => array_values($server->templates()),
             'packages_synced_at' => $server->packages_synced_at?->toIso8601String(),
             'checks' => $server->checks()->latest('id')->limit(50)->get()->map($this->presentCheck(...)),
         ]);
@@ -55,9 +67,15 @@ class ServerController extends Controller
         return Inertia::render('admin/servers/Edit', [
             'server' => [
                 ...$server->only(['id', 'name', 'url', 'client_id', 'verify_tls', 'is_active', 'max_accounts']),
+                'type' => $server->type->value,
                 'has_api_token' => filled($server->api_token),
+                'node' => $server->config['node'] ?? null,
+                'storage' => $server->config['storage'] ?? null,
+                'disk' => $server->config['disk'] ?? null,
+                'nameservers' => $server->config['nameservers'] ?? null,
+                'templates' => implode("\n", array_map(fn (array $template) => "{$template['name']} = {$template['vmid']}", $server->config['templates'] ?? [])),
             ],
-            'hostname' => config('billing.hostname'),
+            ...$this->formOptions(),
         ]);
     }
 
@@ -92,11 +110,26 @@ class ServerController extends Controller
         try {
             $count = $packages->sync($server);
             Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count package synced.|:count packages synced.', $count)]);
-        } catch (DpanelException $e) {
+        } catch (ProvisioningException $e) {
             Inertia::flash('toast', ['type' => 'error', 'message' => $e->getMessage()]);
         }
 
         return to_route('admin.servers.show', $server);
+    }
+
+    /** @return array<string, mixed> */
+    private function formOptions(): array
+    {
+        return [
+            'hostname' => config('billing.hostname'),
+            'types' => array_map(fn (ServerType $type) => ['value' => $type->value, 'label' => $type->label()], ServerType::cases()),
+        ];
+    }
+
+    /** A plan sells it, or a service still runs on it. */
+    private function packageInUse(Server $server, ServerPackage $package): bool
+    {
+        return $server->services()->where('package_slug', $package->slug)->where(Service::onServer(...))->exists();
     }
 
     private function checked(Server $server, ServerMonitor $monitor, string $message): RedirectResponse
@@ -114,6 +147,7 @@ class ServerController extends Controller
     {
         return [
             ...$server->only(['id', 'name', 'url', 'is_active', 'max_accounts']),
+            'type' => $server->type->value,
             'status' => $server->status->value,
             'status_changed_at' => $server->status_changed_at?->toIso8601String(),
             'last_checked_at' => $server->last_checked_at?->toIso8601String(),

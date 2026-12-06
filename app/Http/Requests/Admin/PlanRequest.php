@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Enums\BillingCycle;
 use App\Enums\Currency;
 use App\Enums\PlanCategory;
+use App\Models\Server;
 use App\Models\ServerPackage;
 use App\Support\Money;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -67,6 +68,10 @@ class PlanRequest extends FormRequest
             $with = ServerPackage::query()->where('slug', $this->input('package_slug'))->pluck('server_id')->all();
             if (array_diff($this->serverIds(), $with) !== []) {
                 $validator->errors()->add('server_ids', __('A chosen server does not have this package.'));
+            }
+            // A plan is hosting or a VPS: one way to provision it.
+            if (Server::query()->whereKey($this->serverIds())->distinct()->count('type') > 1) {
+                $validator->errors()->add('server_ids', __('Choose only dPanel servers or only Proxmox servers for one plan.'));
             }
 
             foreach ((array) $this->input('prices') as $currency => $cycles) {

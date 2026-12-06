@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DomainController;
 use App\Http\Controllers\Admin\DomainSettingController;
 use App\Http\Controllers\Admin\EmailTemplateController;
 use App\Http\Controllers\Admin\InvoiceController;
+use App\Http\Controllers\Admin\IpAddressController;
 use App\Http\Controllers\Admin\LoginSettingController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PlanController;
@@ -14,12 +15,18 @@ use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TldController;
+use App\Http\Controllers\Admin\VpsPackageController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::post('servers/{server}/check', [ServerController::class, 'check'])->middleware('throttle:20,1')->name('servers.check');
     Route::post('servers/{server}/packages', [ServerController::class, 'syncPackages'])->middleware('throttle:20,1')->name('servers.packages.sync');
     Route::resource('servers', ServerController::class);
+    Route::post('servers/{server}/vps-packages', [VpsPackageController::class, 'store'])->name('servers.vps-packages.store');
+    Route::put('servers/{server}/vps-packages/{package}', [VpsPackageController::class, 'update'])->name('servers.vps-packages.update');
+    Route::delete('servers/{server}/vps-packages/{package}', [VpsPackageController::class, 'destroy'])->name('servers.vps-packages.destroy');
+    Route::post('servers/{server}/ip-addresses', [IpAddressController::class, 'store'])->name('servers.ip-addresses.store');
+    Route::delete('servers/{server}/ip-addresses/{address}', [IpAddressController::class, 'destroy'])->name('servers.ip-addresses.destroy');
     Route::resource('plans', PlanController::class)->except('show');
     Route::resource('coupons', CouponController::class)->except('show');
 

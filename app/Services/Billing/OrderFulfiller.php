@@ -29,6 +29,8 @@ class OrderFulfiller
                     'external_id' => 'billing-'.Str::lower((string) Str::ulid()),
                     'plan_name' => $item->plan_name,
                     'package_slug' => $item->package_slug,
+                    'os' => $item->options['os'] ?? null,
+                    'hostname' => $item->options['hostname'] ?? null,
                     'cycle' => $item->cycle,
                     'currency' => $order->currency,
                     'amount' => $item->amount,

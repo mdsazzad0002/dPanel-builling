@@ -66,7 +66,7 @@ class Plan extends Model
      * What every one of its servers gives, so the store never promises more
      * than the customer gets. Null when no server can host it.
      *
-     * @return array{storage_mb: int, websites: int, databases: int, mailboxes: int, bandwidth_gb: int}|null
+     * @return array{storage_mb: int, websites: int, databases: int, mailboxes: int, bandwidth_gb: int, cpu_cores: int|null, memory_mb: int|null}|null
      */
     public function limits(): ?array
     {
@@ -82,6 +82,41 @@ class Plan extends Model
             'mailboxes' => (int) $packages->min('mailboxes'),
             // 0 is unlimited, so it only counts when no server has a limit.
             'bandwidth_gb' => (int) $packages->where('bandwidth_gb', '>', 0)->min('bandwidth_gb'),
+            // Only for a VPS.
+            'cpu_cores' => $packages->whereNotNull('cpu_cores')->min('cpu_cores'),
+            'memory_mb' => $packages->whereNotNull('memory_mb')->min('memory_mb'),
         ];
+    }
+
+    /** A server can make it now: a package, and for a VPS a system to install. Needs `servers.packages`. */
+    public function canBeMade(): bool
+    {
+        return $this->limits() !== null && (! $this->isVps() || $this->operatingSystems() !== []);
+    }
+
+    /** It is sold on Proxmox servers. Needs `servers`. */
+    public function isVps(): bool
+    {
+        return $this->servers->contains(fn (Server $server) => $server->isProxmox());
+    }
+
+    /**
+     * The operating systems that every active server of the plan has, by key.
+     * Needs `servers`.
+     *
+     * @return array<string, string> name by key
+     */
+    public function operatingSystems(): array
+    {
+        $servers = $this->servers->where('is_active', true)->filter(fn (Server $server) => $server->isProxmox());
+        if ($servers->isEmpty()) {
+            return [];
+        }
+        $names = array_map(fn (array $template) => $template['name'], $servers->first()->templates());
+        foreach ($servers->skip(1) as $server) {
+            $names = array_intersect_key($names, $server->templates());
+        }
+
+        return $names;
     }
 }

@@ -77,6 +77,12 @@ class ServiceController extends Controller
             ],
             'customer' => $service->user->only(['name', 'email']),
             'server' => $service->server?->only(['id', 'name']),
+            'vps' => $service->isVps() ? [
+                ...$service->only(['vm_id', 'hostname']),
+                'os' => $service->server?->templates()[(string) $service->os]['name'] ?? $service->os,
+                'ip_address' => $service->ipAddress?->address,
+                'node' => $service->server?->config['node'] ?? null,
+            ] : null,
             'problems' => $status === ServiceStatus::Terminated ? []
                 : $service->orderItems()->tap(OrderItem::withProblem(...))->get()->map->only(['id', 'kind', 'plan_name', 'error']),
             'can' => [

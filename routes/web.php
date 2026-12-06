@@ -31,6 +31,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('services', [ServiceController::class, 'index'])->name('services.index');
     Route::get('services/{service}', [ServiceController::class, 'show'])->whereNumber('service')->name('services.show');
     Route::post('services/{service}/login', [ServiceController::class, 'login'])->whereNumber('service')->middleware('throttle:20,1')->name('services.login');
+    Route::post('services/{service}/power', [ServiceController::class, 'power'])->whereNumber('service')->middleware('throttle:20,1')->name('services.power');
     Route::post('services/{service}/upgrade', [ServiceController::class, 'upgrade'])->whereNumber('service')->middleware('throttle:10,1')->name('services.upgrade');
 
     Route::prefix('services/{service}/dns')->whereNumber('service')->name('services.dns.')->middleware('throttle:60,1')->group(function () {

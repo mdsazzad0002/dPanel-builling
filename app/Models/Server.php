@@ -91,6 +91,12 @@ class Server extends Model
         return $this->hasMany(ServerPackage::class)->orderBy('name');
     }
 
+    /** @return HasMany<Service, $this> */
+    public function services(): HasMany
+    {
+        return $this->hasMany(Service::class);
+    }
+
     /** @return HasMany<IpAddress, $this> */
     public function ipAddresses(): HasMany
     {

@@ -12,6 +12,9 @@ class PackageSync
     /** @return int how many packages the server has */
     public function sync(Server $server): int
     {
+        if ($server->isProxmox()) {
+            throw new ProxmoxException('VPS packages are made on the server page, not synced.', 422, true);
+        }
         $answer = (new DpanelClient($server))->plans();
         $validator = Validator::make($answer, [
             'plans' => ['present', 'array', 'list'],

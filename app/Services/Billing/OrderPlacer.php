@@ -18,10 +18,11 @@ class OrderPlacer
     /**
      * @param  int  $expectedTotal  what the customer saw when they agreed
      * @param  array<string, string|null>  $details  billing details
+     * @param  array{os?: string, hostname?: string}  $options  chosen for a VPS
      */
-    public function place(User $user, Plan $plan, PlanPrice $price, ?string $couponCode, int $expectedTotal, array $details): Invoice
+    public function place(User $user, Plan $plan, PlanPrice $price, ?string $couponCode, int $expectedTotal, array $details, array $options = []): Invoice
     {
-        $invoice = DB::transaction(function () use ($user, $plan, $price, $couponCode, $expectedTotal, $details): Invoice {
+        $invoice = DB::transaction(function () use ($user, $plan, $price, $couponCode, $expectedTotal, $details, $options): Invoice {
             // One order at a time for each customer, and for each coupon.
             User::query()->lockForUpdate()->findOrFail($user->id);
             $coupon = $couponCode === null ? null : $this->coupon($couponCode, $user, $price);
@@ -49,6 +50,7 @@ class OrderPlacer
                 'cycle' => $price->cycle,
                 'amount' => $price->amount,
                 'setup_fee' => $price->setup_fee,
+                'options' => $options === [] ? null : $options,
             ]);
 
             $months = $price->cycle->months();

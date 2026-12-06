@@ -8,6 +8,8 @@ use App\Models\ServerCheck;
 use App\Notifications\ServerStatusChanged;
 use App\Services\Provisioning\DpanelClient;
 use App\Services\Provisioning\DpanelException;
+use App\Services\Provisioning\ProxmoxClient;
+use App\Services\Provisioning\ProxmoxException;
 use App\Support\StaffAlert;
 use Illuminate\Support\Facades\DB;
 
@@ -41,6 +43,9 @@ class ServerMonitor
     /** @return array{ServerStatus, int|null, array<string, mixed>|null, list<string>} */
     private function probe(Server $server): array
     {
+        if ($server->isProxmox()) {
+            return $this->probeProxmox($server);
+        }
         $client = new DpanelClient($server);
         $problems = [];
         $metrics = null;
@@ -68,14 +73,66 @@ class ServerMonitor
             }
         }
 
-        $expiresAt = $this->certificates->expiresAt($server->url);
-        if ($expiresAt?->lessThan(now()->addDays((int) config('billing.monitoring.certificate_days')))) {
-            $problems[] = $expiresAt->isPast()
-                ? 'The TLS certificate expired on '.$expiresAt->toDateString().'.'
-                : 'The TLS certificate expires on '.$expiresAt->toDateString().'.';
-        }
+        array_push($problems, ...$this->certificateProblems($server));
 
         return [$problems === [] ? ServerStatus::Up : ServerStatus::Degraded, $responseMs, $metrics, $problems];
+    }
+
+    /**
+     * The node's CPU, memory and system disk, in the same shape as dPanel's health.
+     *
+     * @return array{ServerStatus, int|null, array<string, mixed>|null, list<string>}
+     */
+    private function probeProxmox(Server $server): array
+    {
+        $client = new ProxmoxClient($server);
+        $startedAt = hrtime(true);
+        try {
+            $client->version();
+        } catch (ProxmoxException $e) {
+            return [$e->isUnreachable() ? ServerStatus::Down : ServerStatus::Degraded, null, null, [$e->getMessage()]];
+        }
+        $responseMs = (int) ((hrtime(true) - $startedAt) / 1_000_000);
+
+        $problems = [];
+        $metrics = null;
+        try {
+            $node = $client->nodeStatus();
+            $memory = (array) ($node['memory'] ?? []);
+            $disk = (array) ($node['rootfs'] ?? []);
+            $metrics = [
+                'cpu_load_percent' => round((float) ($node['cpu'] ?? 0) * 100, 1),
+                'memory' => ['used_mb' => intdiv((int) ($memory['used'] ?? 0), 1024 ** 2), 'total_mb' => intdiv((int) ($memory['total'] ?? 0), 1024 ** 2)],
+                'disk' => ['used_gb' => round((int) ($disk['used'] ?? 0) / 1024 ** 3, 1), 'total_gb' => round((int) ($disk['total'] ?? 0) / 1024 ** 3, 1)],
+                'free_ips' => $server->ipAddresses()->whereNull('service_id')->count(),
+            ];
+            array_push($problems, ...$this->metricProblems($metrics));
+        } catch (ProxmoxException $e) {
+            $problems[] = 'Node status: '.$e->getMessage();
+        }
+        if ($metrics !== null && $metrics['free_ips'] === 0) {
+            $problems[] = 'The IP pool has no free address, so no new VPS can be made.';
+        }
+        array_push($problems, ...$this->certificateProblems($server));
+
+        return [$problems === [] ? ServerStatus::Up : ServerStatus::Degraded, $responseMs, $metrics, $problems];
+    }
+
+    /** @return list<string> */
+    private function certificateProblems(Server $server): array
+    {
+        // Proxmox comes with a self-signed certificate that renews itself.
+        if ($server->isProxmox() && ! $server->verify_tls) {
+            return [];
+        }
+        $expiresAt = $this->certificates->expiresAt($server->url);
+        if ($expiresAt?->lessThan(now()->addDays((int) config('billing.monitoring.certificate_days')))) {
+            return [$expiresAt->isPast()
+                ? 'The TLS certificate expired on '.$expiresAt->toDateString().'.'
+                : 'The TLS certificate expires on '.$expiresAt->toDateString().'.'];
+        }
+
+        return [];
     }
 
     /**
