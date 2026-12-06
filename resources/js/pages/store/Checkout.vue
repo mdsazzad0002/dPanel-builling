@@ -1,17 +1,30 @@
 <script setup lang="ts">
 import { Form, Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, Cpu, Disc3, HardDrive, MemoryStick } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { countryName, cycleLabels, formatMoney } from '@/lib/format';
+import {
+    countryName,
+    cycleLabels,
+    formatMoney,
+    formatStorage,
+} from '@/lib/format';
 import { home } from '@/routes';
 import { show, store } from '@/routes/checkout';
+import type { PackageLimits } from '@/types/plan';
 
 const props = defineProps<{
-    plan: { id: number; name: string; description: string | null };
+    plan: {
+        id: number;
+        name: string;
+        description: string | null;
+        limits: PackageLimits | null;
+    };
+    /** Only for a VPS: the systems to choose from. */
+    operating_systems: { key: string; name: string }[] | null;
     prices: { cycle: string; amount: number; setup_fee: number }[];
     currency: string;
     cycle: string;
@@ -30,6 +43,25 @@ const props = defineProps<{
 
 const page = usePage();
 const couponInput = ref(props.coupon ?? '');
+// Kept when the cycle or coupon reloads the page.
+const os = ref(props.operating_systems?.[0]?.key ?? '');
+const specs = computed(() => {
+    const limits = props.plan.limits;
+
+    return limits?.cpu_cores
+        ? [
+              { icon: Cpu, label: `${limits.cpu_cores} vCPU` },
+              {
+                  icon: MemoryStick,
+                  label: `${formatStorage(limits.memory_mb ?? 0)} RAM`,
+              },
+              {
+                  icon: HardDrive,
+                  label: `${formatStorage(limits.storage_mb)} disk`,
+              },
+          ]
+        : [];
+});
 const price = computed(
     () =>
         props.prices.find((item) => item.cycle === props.cycle) ??
@@ -140,6 +172,73 @@ const fields = [
                                 formatMoney(item.amount, currency)
                             }}</span>
                         </label>
+                    </div>
+                </fieldset>
+
+                <fieldset
+                    v-if="operating_systems"
+                    class="rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
+                >
+                    <legend class="float-left mb-1 w-full text-lg font-medium">
+                        Your server
+                    </legend>
+                    <ul
+                        v-if="specs.length"
+                        class="clear-both mb-5 flex flex-wrap gap-2 text-sm"
+                    >
+                        <li
+                            v-for="spec in specs"
+                            :key="spec.label"
+                            class="flex items-center gap-1.5 rounded-lg bg-muted px-2.5 py-1 font-medium"
+                        >
+                            <component
+                                :is="spec.icon"
+                                class="size-4 text-primary"
+                                aria-hidden="true"
+                            />
+                            {{ spec.label }}
+                        </li>
+                    </ul>
+                    <p class="clear-both mb-3 text-sm font-medium">
+                        Operating system
+                    </p>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label
+                            v-for="item in operating_systems"
+                            :key="item.key"
+                            class="flex cursor-pointer items-center gap-3 rounded-2xl border bg-card p-4 text-sm shadow-sm transition-colors hover:bg-muted/50 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-4 has-focus-visible:ring-ring/20"
+                        >
+                            <input
+                                v-model="os"
+                                type="radio"
+                                name="os"
+                                :value="item.key"
+                                class="size-4 shrink-0 accent-primary"
+                            />
+                            <Disc3
+                                class="size-5 text-primary"
+                                aria-hidden="true"
+                            />
+                            <span class="font-medium">{{ item.name }}</span>
+                        </label>
+                    </div>
+                    <InputError class="mt-2" :message="errors.os" />
+
+                    <div class="mt-5 grid gap-2 sm:max-w-sm">
+                        <Label for="hostname">Server name (optional)</Label>
+                        <Input
+                            id="hostname"
+                            name="hostname"
+                            maxlength="63"
+                            placeholder="my-server"
+                            autocapitalize="none"
+                            spellcheck="false"
+                        />
+                        <p class="text-xs text-muted-foreground">
+                            Letters, digits and dashes. You get the root
+                            password in your account once the server is ready.
+                        </p>
+                        <InputError :message="errors.hostname" />
                     </div>
                 </fieldset>
 

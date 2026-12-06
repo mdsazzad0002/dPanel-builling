@@ -5,12 +5,17 @@ export type PackageLimits = {
     mailboxes: number;
     /** 0 is unlimited. */
     bandwidth_gb: number;
+    /** Only for a VPS. */
+    cpu_cores?: number | null;
+    memory_mb?: number | null;
 };
 
 export type ServerPackage = PackageLimits & {
     id: number;
     slug: string;
     name: string;
+    /** A VPS package that services still run on. */
+    in_use?: boolean;
 };
 
 export type PlanCategoryInfo = {

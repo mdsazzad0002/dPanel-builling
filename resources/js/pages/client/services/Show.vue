@@ -5,6 +5,8 @@ import {
     ArrowUpCircle,
     CircleAlert,
     Clock,
+    Cpu,
+    MemoryStick,
     Database,
     ExternalLink,
     Gauge,
@@ -18,6 +20,7 @@ import {
 import { computed } from 'vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
 import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
+import VpsPanel from '@/components/VpsPanel.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import {
@@ -31,7 +34,7 @@ import { index, login, upgrade } from '@/routes/services';
 import { index as dnsIndex } from '@/routes/services/dns';
 import type { InvoiceRow } from '@/types/billing';
 import type { PackageLimits } from '@/types/plan';
-import type { ServiceRow } from '@/types/service';
+import type { ServiceRow, VpsDetails, VpsState } from '@/types/service';
 
 const props = defineProps<{
     service: ServiceRow & {
@@ -62,6 +65,10 @@ const props = defineProps<{
         total: number;
     }[];
     invoices: InvoiceRow[];
+    /** Only for a virtual server. */
+    vps: VpsDetails | null;
+    /** Deferred: undefined while it loads, null when Proxmox does not answer. */
+    vps_state?: VpsState | null;
 }>();
 
 defineOptions({
@@ -70,7 +77,30 @@ defineOptions({
 
 const page = usePage();
 
-const limitRows = (limits: PackageLimits) => [
+const limitRows = (limits: PackageLimits) =>
+    limits.cpu_cores
+        ? [
+              { label: 'CPU', value: `${limits.cpu_cores} vCPU`, icon: Cpu },
+              {
+                  label: 'Memory',
+                  value: formatStorage(limits.memory_mb ?? 0),
+                  icon: MemoryStick,
+              },
+              {
+                  label: 'Disk',
+                  value: formatStorage(limits.storage_mb),
+                  icon: HardDrive,
+              },
+              {
+                  label: 'Monthly traffic',
+                  value: limits.bandwidth_gb
+                      ? `${limits.bandwidth_gb} GB`
+                      : 'Unlimited',
+                  icon: Gauge,
+              },
+          ]
+        : hostingRows(limits);
+const hostingRows = (limits: PackageLimits) => [
     {
         label: 'Storage',
         value: formatStorage(limits.storage_mb),
@@ -91,6 +121,7 @@ const current = computed(() =>
 
 const notice = computed(() => {
     const { status, suspend_reason, delete_after } = props.service;
+    const thing = props.vps ? 'server' : 'hosting';
 
     switch (status) {
         case 'pending':
@@ -98,16 +129,18 @@ const notice = computed(() => {
             return {
                 icon: Clock,
                 tone: 'border-sky-500/30 bg-sky-500/10',
-                title: 'We are setting up your hosting',
+                title: `We are setting up your ${thing}`,
                 text: 'You will get an email when it is ready. There is nothing you need to do.',
             };
         case 'suspended':
             return {
                 icon: CircleAlert,
                 tone: 'border-amber-500/30 bg-amber-500/10',
-                title: 'Your hosting is suspended',
+                title: `Your ${thing} is suspended`,
                 text: props.is_suspended_for_payment
-                    ? 'Your renewal invoice is not paid. When you pay it, your websites and mail work again within a few minutes.'
+                    ? props.vps
+                        ? 'Your renewal invoice is not paid, so your server was turned off. When you pay it, it starts again within a few minutes.'
+                        : 'Your renewal invoice is not paid. When you pay it, your websites and mail work again within a few minutes.'
                     : suspend_reason
                       ? `Reason: ${suspend_reason}`
                       : 'Please contact us to open it again.',
@@ -116,7 +149,7 @@ const notice = computed(() => {
             return {
                 icon: CircleAlert,
                 tone: 'bg-muted/50',
-                title: 'Your hosting is closed',
+                title: `Your ${thing} is closed`,
                 text:
                     delete_after && new Date(delete_after) > new Date()
                         ? `We keep your data until ${formatDate(delete_after)}. Contact us before then if you want it back.`
@@ -157,7 +190,7 @@ const notice = computed(() => {
                     </div>
                 </div>
                 <div
-                    v-if="service.status === 'active'"
+                    v-if="service.status === 'active' && !vps"
                     class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row-reverse"
                 >
                     <Form
@@ -203,7 +236,7 @@ const notice = computed(() => {
                         {{
                             service.next_due_at
                                 ? formatDate(service.next_due_at)
-                                : 'Set when your hosting is ready'
+                                : `Set when your ${vps ? 'server' : 'hosting'} is ready`
                         }}
                     </dd>
                 </div>
@@ -233,6 +266,14 @@ const notice = computed(() => {
                 <p class="break-words">{{ notice.text }}</p>
             </div>
         </div>
+
+        <VpsPanel
+            v-if="vps && ['active', 'suspended'].includes(service.status)"
+            :service-id="service.id"
+            :is-active="service.status === 'active'"
+            :vps="vps"
+            :state="vps_state"
+        />
 
         <section
             v-if="renewal"
@@ -308,7 +349,10 @@ const notice = computed(() => {
 
         <section v-if="current.length && service.status !== 'terminated'">
             <h2 class="mb-3 font-medium">What your plan includes</h2>
-            <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <dl
+                class="grid grid-cols-2 gap-3 sm:grid-cols-3"
+                :class="vps ? 'lg:grid-cols-4' : 'lg:grid-cols-5'"
+            >
                 <div
                     v-for="row in current"
                     :key="row.label"

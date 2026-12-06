@@ -47,6 +47,13 @@ const props = defineProps<{
     };
     customer: { name: string; email: string };
     server: { id: number; name: string } | null;
+    vps: {
+        vm_id: number | null;
+        hostname: string | null;
+        os: string | null;
+        ip_address: string | null;
+        node: string | null;
+    } | null;
     problems: {
         id: number;
         kind: 'new' | 'upgrade';
@@ -231,6 +238,30 @@ const textLink =
             <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
                 <h2 class="mb-4 font-medium">Details</h2>
                 <dl class="space-y-3 text-sm">
+                    <template v-if="vps">
+                        <div
+                            v-for="item in [
+                                [
+                                    'VM',
+                                    vps.vm_id
+                                        ? `${vps.vm_id} on ${vps.node}`
+                                        : 'None',
+                                ],
+                                ['IP address', vps.ip_address ?? 'None'],
+                                ['Host name', vps.hostname ?? '–'],
+                                ['Operating system', vps.os ?? '–'],
+                            ]"
+                            :key="item[0]"
+                            class="flex justify-between gap-6"
+                        >
+                            <dt class="shrink-0 text-muted-foreground">
+                                {{ item[0] }}
+                            </dt>
+                            <dd class="text-right font-mono wrap-anywhere">
+                                {{ item[1] }}
+                            </dd>
+                        </div>
+                    </template>
                     <div class="flex justify-between gap-6">
                         <dt class="shrink-0 text-muted-foreground">Server</dt>
                         <dd class="text-right wrap-anywhere">

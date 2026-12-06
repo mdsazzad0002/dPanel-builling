@@ -2,6 +2,7 @@
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import ServerController from '@/actions/App/Http/Controllers/Admin/ServerController';
+import ProxmoxSetup from '@/components/admin/ProxmoxSetup.vue';
 import Heading from '@/components/Heading.vue';
 import ServerStatusBadge from '@/components/ServerStatusBadge.vue';
 import { Button } from '@/components/ui/button';
@@ -17,13 +18,20 @@ import {
 import { formatDateTime, formatPercent, formatStorage } from '@/lib/format';
 import { edit, index } from '@/routes/admin/servers';
 import type { ServerPackage } from '@/types/plan';
-import type { Server, ServerCheck } from '@/types/server';
+import type {
+    IpAddressRow,
+    OsTemplate,
+    Server,
+    ServerCheck,
+} from '@/types/server';
 
 const props = defineProps<{
     server: Server;
     checks: ServerCheck[];
     packages: ServerPackage[];
     packages_synced_at: string | null;
+    ip_addresses: IpAddressRow[];
+    templates: OsTemplate[];
 }>();
 
 defineOptions({
@@ -50,7 +58,15 @@ const figures = computed(() => [
             metrics.value?.disk?.total_gb,
         ),
     },
-    { label: 'dPanel version', value: metrics.value?.version || '–' },
+    props.server.type === 'proxmox'
+        ? {
+              label: 'Free IP addresses',
+              value: String(
+                  props.ip_addresses.filter((item) => item.service_id === null)
+                      .length,
+              ),
+          }
+        : { label: 'dPanel version', value: metrics.value?.version || '–' },
 ]);
 </script>
 
@@ -67,6 +83,12 @@ const figures = computed(() => [
                 />
                 <div class="mt-2 flex items-center gap-3 text-sm">
                     <ServerStatusBadge :status="server.status" />
+                    <span
+                        class="rounded-full border px-2 py-0.5 text-xs font-semibold"
+                        >{{
+                            server.type === 'proxmox' ? 'Proxmox VE' : 'dPanel'
+                        }}</span
+                    >
                     <span class="text-muted-foreground"
                         >since
                         {{ formatDateTime(server.status_changed_at) }}</span
@@ -167,7 +189,15 @@ const figures = computed(() => [
             </ul>
         </section>
 
-        <section>
+        <ProxmoxSetup
+            v-if="server.type === 'proxmox'"
+            :server-id="server.id"
+            :packages="packages"
+            :ip-addresses="ip_addresses"
+            :templates="templates"
+        />
+
+        <section v-else>
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 class="font-medium">Packages</h3>

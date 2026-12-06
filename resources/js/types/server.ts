@@ -7,7 +7,22 @@ export type ServerMetrics = {
     memory?: { used_mb: number; total_mb: number } | null;
     disk?: { used_gb: number; total_gb: number } | null;
     services?: Record<string, string>;
+    /** Proxmox: addresses left in the pool. */
+    free_ips?: number;
 };
+
+export type ServerType = 'dpanel' | 'proxmox';
+
+export type IpAddressRow = {
+    id: number;
+    address: string;
+    prefix: number;
+    gateway: string;
+    service_id: number | null;
+    customer: string | null;
+};
+
+export type OsTemplate = { key: string; name: string; vmid: number };
 
 export type ServerCheck = {
     id: number;
@@ -21,6 +36,7 @@ export type ServerCheck = {
 export type Server = {
     id: number;
     name: string;
+    type: ServerType;
     url: string;
     is_active: boolean;
     max_accounts: number | null;

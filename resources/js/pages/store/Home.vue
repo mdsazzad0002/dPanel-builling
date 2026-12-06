@@ -122,6 +122,19 @@ const count = (amount: number, one: string, many: string) =>
     `${amount} ${amount === 1 ? one : many}`;
 
 function limitLines(limits: PackageLimits): string[] {
+    if (limits.cpu_cores) {
+        return [
+            `${limits.cpu_cores} vCPU ${limits.cpu_cores === 1 ? 'core' : 'cores'}`,
+            `${formatStorage(limits.memory_mb ?? 0)} RAM`,
+            `${formatStorage(limits.storage_mb)} disk`,
+            limits.bandwidth_gb
+                ? `${limits.bandwidth_gb} GB traffic a month`
+                : 'Unlimited traffic',
+            'Your own IP address',
+            'Full root access',
+        ];
+    }
+
     return [
         `${formatStorage(limits.storage_mb)} storage`,
         limits.bandwidth_gb
