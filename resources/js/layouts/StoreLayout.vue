@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import AppLogo from '@/components/AppLogo.vue';
+import ThemeToggle from '@/components/ThemeToggle.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard, home, login, register } from '@/routes';
 import { search } from '@/routes/domains';
@@ -38,6 +39,7 @@ const year = new Date().getFullYear();
                     class="flex shrink-0 items-center gap-1 sm:gap-2"
                     aria-label="Account"
                 >
+                    <ThemeToggle />
                     <Button v-if="page.props.auth.user" as-child>
                         <Link :href="dashboard()">Dashboard</Link>
                     </Button>
