@@ -1,0 +1,310 @@
+<script setup lang="ts">
+import { Form, Head, Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import PlanController from '@/actions/App/Http/Controllers/Admin/PlanController';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cycleLabels } from '@/lib/format';
+import { index } from '@/routes/admin/plans';
+import { index as serversIndex } from '@/routes/admin/servers';
+
+const props = defineProps<{
+    plan: {
+        id: number;
+        name: string;
+        description: string | null;
+        package_slug: string;
+        features: string;
+        is_public: boolean;
+        sort_order: number;
+        server_ids: number[];
+        prices: Partial<
+            Record<
+                string,
+                Partial<Record<string, { amount: string; setup_fee: string }>>
+            >
+        >;
+    } | null;
+    servers: {
+        id: number;
+        name: string;
+        packages: { slug: string; name: string }[];
+    }[];
+    currencies: string[];
+    cycles: string[];
+}>();
+
+defineOptions({
+    layout: { breadcrumbs: [{ title: 'Plans', href: index() }] },
+});
+
+const title = props.plan ? `Edit ${props.plan.name}` : 'Add plan';
+const action = props.plan
+    ? PlanController.update.form(props.plan.id)
+    : PlanController.store.form();
+
+const packageSlug = ref(props.plan?.package_slug ?? '');
+const packages = computed(() => {
+    const names = new Map<string, string>();
+    props.servers.forEach((server) =>
+        server.packages.forEach((item) => names.set(item.slug, item.name)),
+    );
+
+    return [...names].map(([slug, name]) => ({ slug, name }));
+});
+const packageIsGone = computed(
+    () =>
+        packageSlug.value !== '' &&
+        !packages.value.some((item) => item.slug === packageSlug.value),
+);
+const matchingServers = computed(() =>
+    props.servers.filter((server) =>
+        server.packages.some((item) => item.slug === packageSlug.value),
+    ),
+);
+
+const control =
+    'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
+</script>
+
+<template>
+    <Head :title="title" />
+
+    <div class="max-w-3xl px-4 py-6">
+        <Heading
+            :title="title"
+            description="A dPanel package with your own name and prices"
+        />
+
+        <p
+            v-if="!packages.length"
+            class="mb-6 rounded-lg border border-amber-600/30 bg-amber-600/10 p-4 text-sm"
+        >
+            No packages yet. Open a server under
+            <Link :href="serversIndex()" class="underline">Servers</Link> and
+            press Sync packages first.
+        </p>
+
+        <Form v-bind="action" class="space-y-6" v-slot="{ errors, processing }">
+            <div class="grid gap-2">
+                <Label for="name">Name</Label>
+                <Input
+                    id="name"
+                    name="name"
+                    :default-value="plan?.name"
+                    required
+                    maxlength="100"
+                />
+                <InputError :message="errors.name" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="description">Short description (optional)</Label>
+                <Input
+                    id="description"
+                    name="description"
+                    :default-value="plan?.description ?? undefined"
+                    maxlength="255"
+                />
+                <InputError :message="errors.description" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="package_slug">dPanel package</Label>
+                <select
+                    id="package_slug"
+                    v-model="packageSlug"
+                    name="package_slug"
+                    required
+                    :class="control"
+                >
+                    <option value="" disabled>Choose a package</option>
+                    <option v-if="packageIsGone" :value="packageSlug">
+                        {{ packageSlug }} (no longer on any server)
+                    </option>
+                    <option
+                        v-for="item in packages"
+                        :key="item.slug"
+                        :value="item.slug"
+                    >
+                        {{ item.name }} ({{ item.slug }})
+                    </option>
+                </select>
+                <p class="text-sm text-muted-foreground">
+                    The store shows this package's storage, bandwidth and other
+                    limits by itself.
+                </p>
+                <InputError :message="errors.package_slug" />
+            </div>
+
+            <fieldset v-if="matchingServers.length" class="space-y-2">
+                <legend class="mb-2 text-sm font-medium">
+                    Servers that may host it
+                </legend>
+                <label
+                    v-for="server in matchingServers"
+                    :key="server.id"
+                    class="flex items-center gap-2 text-sm"
+                >
+                    <input
+                        type="checkbox"
+                        name="server_ids[]"
+                        :value="server.id"
+                        :checked="plan?.server_ids.includes(server.id) ?? true"
+                        class="size-4 accent-primary"
+                    />
+                    {{ server.name }}
+                </label>
+            </fieldset>
+            <InputError :message="errors.server_ids" />
+
+            <fieldset>
+                <legend class="mb-1 text-sm font-medium">Prices</legend>
+                <p class="mb-3 text-sm text-muted-foreground">
+                    The price is for the whole cycle. Leave it empty if that
+                    cycle is not sold.
+                </p>
+                <div class="grid gap-6 md:grid-cols-2">
+                    <div
+                        v-for="currency in currencies"
+                        :key="currency"
+                        class="rounded-lg border p-4"
+                    >
+                        <div
+                            class="mb-2 grid grid-cols-3 gap-2 text-xs text-muted-foreground"
+                        >
+                            <span class="text-sm font-medium text-foreground">{{
+                                currency
+                            }}</span>
+                            <span>Price</span>
+                            <span>Setup fee</span>
+                        </div>
+                        <div v-for="cycle in cycles" :key="cycle" class="mb-2">
+                            <div class="grid grid-cols-3 items-center gap-2">
+                                <span class="text-sm">{{
+                                    cycleLabels[cycle]
+                                }}</span>
+                                <Input
+                                    :name="`prices[${currency}][${cycle}][amount]`"
+                                    :aria-label="`${currency} ${cycleLabels[cycle]} price`"
+                                    :default-value="
+                                        plan?.prices[currency]?.[cycle]?.amount
+                                    "
+                                    inputmode="decimal"
+                                />
+                                <Input
+                                    :name="`prices[${currency}][${cycle}][setup_fee]`"
+                                    :aria-label="`${currency} ${cycleLabels[cycle]} setup fee`"
+                                    :default-value="
+                                        plan?.prices[currency]?.[cycle]
+                                            ?.setup_fee
+                                    "
+                                    inputmode="decimal"
+                                />
+                            </div>
+                            <InputError
+                                :message="
+                                    errors[
+                                        `prices.${currency}.${cycle}.amount`
+                                    ] ??
+                                    errors[
+                                        `prices.${currency}.${cycle}.setup_fee`
+                                    ]
+                                "
+                            />
+                        </div>
+                    </div>
+                </div>
+            </fieldset>
+
+            <div class="grid gap-2">
+                <Label for="features">Extra features, one a line</Label>
+                <textarea
+                    id="features"
+                    name="features"
+                    rows="4"
+                    :class="control"
+                    :value="plan?.features"
+                    placeholder="Free SSL"
+                ></textarea>
+                <InputError :message="errors.features" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="sort_order">Position in the store</Label>
+                <Input
+                    id="sort_order"
+                    name="sort_order"
+                    type="number"
+                    min="0"
+                    class="w-32"
+                    :default-value="plan?.sort_order ?? 0"
+                />
+                <InputError :message="errors.sort_order" />
+            </div>
+
+            <div>
+                <Label class="flex items-center gap-2" for="is_public">
+                    <Checkbox
+                        id="is_public"
+                        name="is_public"
+                        :default-value="plan?.is_public ?? false"
+                    />
+                    Show in the store
+                </Label>
+                <InputError class="mt-2" :message="errors.is_public" />
+            </div>
+
+            <div class="flex gap-2">
+                <Button type="submit" :disabled="processing">Save</Button>
+                <Button variant="outline" as-child>
+                    <Link :href="index()">Cancel</Link>
+                </Button>
+            </div>
+        </Form>
+
+        <Dialog v-if="plan">
+            <DialogTrigger as-child>
+                <Button variant="destructive" class="mt-10">Delete plan</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogTitle>Delete {{ plan.name }}?</DialogTitle>
+                <DialogDescription>
+                    The plan and its prices are deleted. The package on dPanel
+                    stays. To only stop selling it, hide it from the store.
+                </DialogDescription>
+                <Form
+                    v-bind="PlanController.destroy.form(plan.id)"
+                    v-slot="{ processing }"
+                >
+                    <DialogFooter class="gap-2">
+                        <DialogClose as-child>
+                            <Button variant="secondary" type="button"
+                                >Cancel</Button
+                            >
+                        </DialogClose>
+                        <Button
+                            type="submit"
+                            variant="destructive"
+                            :disabled="processing"
+                            >Delete plan</Button
+                        >
+                    </DialogFooter>
+                </Form>
+            </DialogContent>
+        </Dialog>
+    </div>
+</template>

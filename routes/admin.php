@@ -1,0 +1,45 @@
+<?php
+
+use App\Http\Controllers\Admin\BillingSettingController;
+use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\InvoiceController;
+use App\Http\Controllers\Admin\LoginSettingController;
+use App\Http\Controllers\Admin\PaymentController;
+use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\ServerController;
+use App\Http\Controllers\Admin\ServiceController;
+use App\Http\Controllers\Admin\SettingController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::post('servers/{server}/check', [ServerController::class, 'check'])->middleware('throttle:20,1')->name('servers.check');
+    Route::post('servers/{server}/packages', [ServerController::class, 'syncPackages'])->middleware('throttle:20,1')->name('servers.packages.sync');
+    Route::resource('servers', ServerController::class);
+    Route::resource('plans', PlanController::class)->except('show');
+    Route::resource('coupons', CouponController::class)->except('show');
+
+    Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+    Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+    Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->name('invoices.pdf');
+    Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
+    Route::post('invoices/{invoice}/payments', [PaymentController::class, 'store'])->name('invoices.payments.store');
+    Route::post('payments/{payment}/approve', [PaymentController::class, 'approve'])->name('payments.approve');
+    Route::post('payments/{payment}/reject', [PaymentController::class, 'reject'])->name('payments.reject');
+
+    Route::get('services', [ServiceController::class, 'index'])->name('services.index');
+    Route::get('services/{service}', [ServiceController::class, 'show'])->name('services.show');
+    Route::post('services/{service}/retry', [ServiceController::class, 'retry'])->name('services.retry');
+    Route::post('services/{service}/suspend', [ServiceController::class, 'suspend'])->name('services.suspend');
+    Route::post('services/{service}/restore', [ServiceController::class, 'restore'])->name('services.restore');
+    Route::post('services/{service}/terminate', [ServiceController::class, 'terminate'])->name('services.terminate');
+    Route::post('services/{service}/plan', [ServiceController::class, 'changePlan'])->name('services.plan');
+
+    Route::get('billing', [BillingSettingController::class, 'edit'])->name('billing.edit');
+    Route::put('billing', [BillingSettingController::class, 'update'])->name('billing.update');
+    Route::put('billing/gateways/{gateway}', [BillingSettingController::class, 'gateway'])->name('billing.gateway');
+
+    Route::get('settings', [SettingController::class, 'edit'])->name('settings.edit');
+    Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+    Route::get('login-settings', [LoginSettingController::class, 'edit'])->name('login-settings.edit');
+    Route::put('login-settings', [LoginSettingController::class, 'update'])->name('login-settings.update');
+});

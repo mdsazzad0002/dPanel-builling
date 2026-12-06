@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\PlanFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * What a customer buys: a dPanel package, its prices, and the servers it may go on.
+ *
+ * @property int $id
+ * @property string $name
+ * @property string|null $description
+ * @property string $package_slug
+ * @property list<string>|null $features
+ * @property bool $is_public
+ * @property int $sort_order
+ * @property-read Collection<int, PlanPrice> $prices
+ * @property-read Collection<int, Server> $servers
+ */
+#[Fillable(['name', 'description', 'package_slug', 'features', 'is_public', 'sort_order'])]
+class Plan extends Model
+{
+    /** @use HasFactory<PlanFactory> */
+    use HasFactory;
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['features' => 'array', 'is_public' => 'boolean', 'sort_order' => 'integer'];
+    }
+
+    /** @return HasMany<PlanPrice, $this> */
+    public function prices(): HasMany
+    {
+        return $this->hasMany(PlanPrice::class);
+    }
+
+    /** @return BelongsToMany<Server, $this> */
+    public function servers(): BelongsToMany
+    {
+        return $this->belongsToMany(Server::class);
+    }
+
+    /**
+     * Its package on each active server that still has it. Needs `servers.packages`.
+     *
+     * @return \Illuminate\Support\Collection<int, ServerPackage>
+     */
+    public function availablePackages(): \Illuminate\Support\Collection
+    {
+        return $this->servers->where('is_active', true)
+            ->map(fn (Server $server) => $server->packages->firstWhere('slug', $this->package_slug))
+            ->filter()->values()->toBase();
+    }
+
+    /**
+     * What every one of its servers gives, so the store never promises more
+     * than the customer gets. Null when no server can host it.
+     *
+     * @return array{storage_mb: int, websites: int, databases: int, mailboxes: int, bandwidth_gb: int}|null
+     */
+    public function limits(): ?array
+    {
+        $packages = $this->availablePackages();
+        if ($packages->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'storage_mb' => (int) $packages->min('storage_mb'),
+            'websites' => (int) $packages->min('websites'),
+            'databases' => (int) $packages->min('databases'),
+            'mailboxes' => (int) $packages->min('mailboxes'),
+            // 0 is unlimited, so it only counts when no server has a limit.
+            'bandwidth_gb' => (int) $packages->where('bandwidth_gb', '>', 0)->min('bandwidth_gb'),
+        ];
+    }
+}

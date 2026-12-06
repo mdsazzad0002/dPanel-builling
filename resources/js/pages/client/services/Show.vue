@@ -1,0 +1,416 @@
+<script setup lang="ts">
+import { Form, Head, Link, usePage } from '@inertiajs/vue3';
+import {
+    ArrowRight,
+    ArrowUpCircle,
+    CircleAlert,
+    Clock,
+    Database,
+    ExternalLink,
+    Gauge,
+    Globe,
+    HardDrive,
+    Mail,
+    Server,
+} from '@lucide/vue';
+import { computed } from 'vue';
+import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
+import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import {
+    cycleLabels,
+    formatDate,
+    formatMoney,
+    formatStorage,
+} from '@/lib/format';
+import { show as showInvoice } from '@/routes/invoices';
+import { index, login, upgrade } from '@/routes/services';
+import type { InvoiceRow } from '@/types/billing';
+import type { PackageLimits } from '@/types/plan';
+import type { ServiceRow } from '@/types/service';
+
+const props = defineProps<{
+    service: ServiceRow & {
+        limits: PackageLimits | null;
+        suspend_reason: string | null;
+        delete_after: string | null;
+    };
+    open_upgrade: { plan_name: string; unpaid_invoice: number | null } | null;
+    upgrades: {
+        id: number;
+        name: string;
+        description: string | null;
+        /** Each cycle, without tax. */
+        amount: number;
+        limits: PackageLimits | null;
+        tax_name: string | null;
+        tax: number;
+        /** To pay now, with tax. */
+        total: number;
+    }[];
+    invoices: InvoiceRow[];
+}>();
+
+defineOptions({
+    layout: { breadcrumbs: [{ title: 'Hosting', href: index() }] },
+});
+
+const page = usePage();
+
+const limitRows = (limits: PackageLimits) => [
+    {
+        label: 'Storage',
+        value: formatStorage(limits.storage_mb),
+        icon: HardDrive,
+    },
+    { label: 'Websites', value: String(limits.websites), icon: Globe },
+    { label: 'Databases', value: String(limits.databases), icon: Database },
+    { label: 'Mailboxes', value: String(limits.mailboxes), icon: Mail },
+    {
+        label: 'Monthly bandwidth',
+        value: limits.bandwidth_gb ? `${limits.bandwidth_gb} GB` : 'Unlimited',
+        icon: Gauge,
+    },
+];
+const current = computed(() =>
+    props.service.limits ? limitRows(props.service.limits) : [],
+);
+
+const notice = computed(() => {
+    const { status, suspend_reason, delete_after } = props.service;
+
+    switch (status) {
+        case 'pending':
+        case 'failed':
+            return {
+                icon: Clock,
+                tone: 'border-sky-500/30 bg-sky-500/10',
+                title: 'We are setting up your hosting',
+                text: 'You will get an email when it is ready. There is nothing you need to do.',
+            };
+        case 'suspended':
+            return {
+                icon: CircleAlert,
+                tone: 'border-amber-500/30 bg-amber-500/10',
+                title: 'Your hosting is suspended',
+                text: suspend_reason
+                    ? `Reason: ${suspend_reason}`
+                    : 'Please contact us to open it again.',
+            };
+        case 'terminated':
+            return {
+                icon: CircleAlert,
+                tone: 'bg-muted/50',
+                title: 'Your hosting is closed',
+                text:
+                    delete_after && new Date(delete_after) > new Date()
+                        ? `We keep your data until ${formatDate(delete_after)}. Contact us before then if you want it back.`
+                        : 'It can no longer be restored.',
+            };
+        default:
+            return null;
+    }
+});
+</script>
+
+<template>
+    <Head :title="service.plan_name" />
+
+    <div class="max-w-5xl space-y-6 px-4 py-6">
+        <section
+            class="rounded-xl border bg-card text-card-foreground shadow-xs"
+        >
+            <div
+                class="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
+            >
+                <div class="flex min-w-0 items-center gap-4">
+                    <span
+                        class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                    >
+                        <Server class="size-6" aria-hidden="true" />
+                    </span>
+                    <div class="min-w-0 space-y-1.5">
+                        <h1
+                            class="text-xl font-semibold tracking-tight break-words"
+                        >
+                            {{ service.plan_name }}
+                        </h1>
+                        <ServiceStatusBadge
+                            :status="service.status"
+                            for-customer
+                        />
+                    </div>
+                </div>
+                <Form
+                    v-if="service.status === 'active'"
+                    v-bind="login.form(service.id)"
+                    class="w-full sm:w-auto"
+                    v-slot="{ processing }"
+                >
+                    <Button
+                        type="submit"
+                        size="lg"
+                        class="w-full"
+                        :disabled="processing"
+                    >
+                        <Spinner v-if="processing" />
+                        <ExternalLink v-else aria-hidden="true" />
+                        Open control panel
+                    </Button>
+                </Form>
+            </div>
+            <dl class="grid gap-5 border-t p-5 text-sm sm:grid-cols-3 sm:px-6">
+                <div>
+                    <dt class="text-muted-foreground">Price</dt>
+                    <dd class="mt-1 font-medium tabular-nums">
+                        {{ formatMoney(service.amount, service.currency) }}
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-muted-foreground">Billing cycle</dt>
+                    <dd class="mt-1 font-medium">
+                        {{ cycleLabels[service.cycle] }}
+                    </dd>
+                </div>
+                <div v-if="service.status !== 'terminated'">
+                    <dt class="text-muted-foreground">Next due date</dt>
+                    <dd class="mt-1 font-medium tabular-nums">
+                        {{
+                            service.next_due_at
+                                ? formatDate(service.next_due_at)
+                                : 'Set when your hosting is ready'
+                        }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <p
+            v-if="page.props.errors.service"
+            role="alert"
+            class="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm"
+        >
+            {{ page.props.errors.service }}
+        </p>
+
+        <div
+            v-if="notice"
+            class="flex gap-3 rounded-xl border p-4 text-sm sm:p-5"
+            :class="notice.tone"
+        >
+            <component
+                :is="notice.icon"
+                class="mt-0.5 size-5 shrink-0"
+                aria-hidden="true"
+            />
+            <div class="min-w-0 space-y-1">
+                <h2 class="font-medium">{{ notice.title }}</h2>
+                <p class="break-words">{{ notice.text }}</p>
+            </div>
+        </div>
+
+        <section
+            v-if="open_upgrade"
+            class="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xs"
+        >
+            <div class="flex min-w-0 items-center gap-4">
+                <span
+                    class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                >
+                    <ArrowUpCircle class="size-5" aria-hidden="true" />
+                </span>
+                <div class="min-w-0 text-sm">
+                    <h2 class="font-medium break-words">
+                        Upgrade to {{ open_upgrade.plan_name }}
+                    </h2>
+                    <p class="mt-0.5 text-muted-foreground">
+                        {{
+                            open_upgrade.unpaid_invoice
+                                ? 'Your plan changes when the invoice is paid.'
+                                : 'It is paid. We are changing your plan and will email you.'
+                        }}
+                    </p>
+                </div>
+            </div>
+            <Button
+                v-if="open_upgrade.unpaid_invoice"
+                variant="outline"
+                as-child
+            >
+                <Link :href="showInvoice(open_upgrade.unpaid_invoice)"
+                    >View invoice</Link
+                >
+            </Button>
+        </section>
+
+        <section v-if="current.length && service.status !== 'terminated'">
+            <h2 class="mb-3 font-medium">What your plan includes</h2>
+            <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                <div
+                    v-for="row in current"
+                    :key="row.label"
+                    class="flex flex-col rounded-xl border bg-card p-4 text-card-foreground shadow-xs"
+                >
+                    <dt class="text-sm text-muted-foreground">
+                        <span
+                            class="mb-3 flex size-8 items-center justify-center rounded-lg bg-muted text-foreground"
+                        >
+                            <component
+                                :is="row.icon"
+                                class="size-4"
+                                aria-hidden="true"
+                            />
+                        </span>
+                        {{ row.label }}
+                    </dt>
+                    <dd class="mt-auto pt-1 font-semibold tabular-nums">
+                        {{ row.value }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <section v-if="upgrades.length">
+            <h2 class="font-medium">Need more room?</h2>
+            <p class="mt-1 mb-4 text-sm text-muted-foreground">
+                Pay only the difference for the days left until
+                {{ formatDate(service.next_due_at) }}. The new price counts from
+                then on.
+            </p>
+            <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                <li
+                    v-for="option in upgrades"
+                    :key="option.id"
+                    class="flex min-w-0 flex-col rounded-xl border bg-card p-5 text-card-foreground shadow-xs"
+                >
+                    <h3 class="font-semibold tracking-tight break-words">
+                        {{ option.name }}
+                    </h3>
+                    <p
+                        v-if="option.description"
+                        class="mt-1 text-sm break-words text-muted-foreground"
+                    >
+                        {{ option.description }}
+                    </p>
+                    <p class="mt-4 text-2xl font-semibold tabular-nums">
+                        {{ formatMoney(option.amount, service.currency) }}
+                        <span class="text-sm font-normal text-muted-foreground"
+                            >{{ cycleLabels[service.cycle]
+                            }}<template v-if="option.tax_name"
+                                >, plus {{ option.tax_name }}</template
+                            ></span
+                        >
+                    </p>
+                    <dl
+                        v-if="option.limits"
+                        class="mt-4 space-y-2 border-t pt-4 text-sm"
+                    >
+                        <div
+                            v-for="(row, position) in limitRows(option.limits)"
+                            :key="row.label"
+                            class="flex flex-wrap justify-between gap-x-3"
+                        >
+                            <dt class="text-muted-foreground">
+                                {{ row.label }}
+                            </dt>
+                            <dd
+                                class="flex items-center gap-1.5 font-medium tabular-nums"
+                            >
+                                <template
+                                    v-if="
+                                        current[position] &&
+                                        current[position].value !== row.value
+                                    "
+                                >
+                                    <span
+                                        class="font-normal text-muted-foreground"
+                                        >{{ current[position].value }}</span
+                                    >
+                                    <ArrowRight
+                                        class="size-3 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                    <span class="sr-only">becomes</span>
+                                </template>
+                                {{ row.value }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <div class="mt-auto pt-5">
+                        <div class="rounded-lg bg-muted/60 p-3 text-sm">
+                            <p class="flex flex-wrap justify-between gap-x-3">
+                                <span>Pay now</span>
+                                <span class="font-semibold tabular-nums">{{
+                                    formatMoney(option.total, service.currency)
+                                }}</span>
+                            </p>
+                            <p class="mt-0.5 text-xs text-muted-foreground">
+                                <template v-if="option.tax"
+                                    >Includes
+                                    {{
+                                        formatMoney(
+                                            option.tax,
+                                            service.currency,
+                                        )
+                                    }}
+                                    {{ option.tax_name }}. </template
+                                >Until {{ formatDate(service.next_due_at) }}
+                            </p>
+                        </div>
+                        <Form
+                            v-bind="upgrade.form(service.id)"
+                            :transform="
+                                () => ({ plan: option.id, total: option.total })
+                            "
+                            class="mt-3"
+                            v-slot="{ processing }"
+                        >
+                            <Button
+                                type="submit"
+                                variant="outline"
+                                class="h-auto min-h-9 w-full whitespace-normal"
+                                :disabled="processing"
+                            >
+                                <Spinner v-if="processing" />
+                                Upgrade to {{ option.name }}
+                            </Button>
+                        </Form>
+                    </div>
+                </li>
+            </ul>
+            <p class="mt-3 text-sm text-muted-foreground">
+                You get an invoice first. Your plan changes when it is paid.
+            </p>
+        </section>
+
+        <section v-if="invoices.length">
+            <h2 class="mb-3 font-medium">Invoices</h2>
+            <ul
+                class="divide-y overflow-hidden rounded-xl border bg-card text-sm text-card-foreground shadow-xs"
+            >
+                <li v-for="invoice in invoices" :key="invoice.id">
+                    <Link
+                        :href="showInvoice(invoice.id)"
+                        class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5 transition-colors outline-none hover:bg-muted/50 focus-visible:bg-muted"
+                    >
+                        <span class="min-w-0">
+                            <span class="font-medium break-all">{{
+                                invoice.number
+                            }}</span>
+                            <span class="ml-2 text-muted-foreground">{{
+                                formatDate(invoice.created_at)
+                            }}</span>
+                        </span>
+                        <span class="flex items-center gap-3">
+                            <InvoiceStatusBadge :invoice="invoice" />
+                            <span class="font-medium tabular-nums">{{
+                                formatMoney(invoice.total, invoice.currency)
+                            }}</span>
+                        </span>
+                    </Link>
+                </li>
+            </ul>
+        </section>
+    </div>
+</template>

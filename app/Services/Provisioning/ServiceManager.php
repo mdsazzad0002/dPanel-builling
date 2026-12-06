@@ -1,0 +1,236 @@
+<?php
+
+namespace App\Services\Provisioning;
+
+use App\Enums\InvoiceStatus;
+use App\Enums\OrderItemKind;
+use App\Enums\OrderStatus;
+use App\Enums\ServiceStatus;
+use App\Models\Invoice;
+use App\Models\OrderItem;
+use App\Models\Plan;
+use App\Models\PlanPrice;
+use App\Models\Server;
+use App\Models\Service;
+use App\Models\User;
+use App\Notifications\ServiceChanged;
+use App\Services\Billing\BillingException;
+use App\Services\Billing\PaymentRecorder;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Everything that changes an account on dPanel. One change at a time for each
+ * service, and always from its present status: dPanel reopens a suspended
+ * account when it is provisioned again, so a late retry must never get there.
+ *
+ * A BillingException is for the person at the screen. A DpanelException means
+ * dPanel refused or did not answer; then nothing is changed here, and doing it
+ * again is safe.
+ */
+class ServiceManager
+{
+    public function __construct(private readonly PaymentRecorder $payments) {}
+
+    /** Does what a paid order item is for. Doing it twice changes nothing. */
+    public function fulfil(OrderItem $item): void
+    {
+        $service = $item->service ?? throw new BillingException(__('This order has no service.'));
+
+        $this->exclusively($service, function (Service $service) use ($item): void {
+            $item = $item->refresh();
+            if ($item->fulfilled_at !== null || $item->order->status !== OrderStatus::Paid) {
+                return;
+            }
+            $item->kind === OrderItemKind::New ? $this->provision($service, $item) : $this->upgrade($service, $item);
+        });
+    }
+
+    public function suspend(Service $service, ?User $staff, ?string $reason): void
+    {
+        $this->exclusively($service, function (Service $service) use ($staff, $reason): void {
+            $this->mustBe($service, ServiceStatus::Active);
+            $this->client($service)->suspend($service->external_id);
+            $this->change($service, ['status' => ServiceStatus::Suspended, 'suspend_reason' => $reason], 'suspended', $staff, $reason);
+            $service->user->notify(new ServiceChanged($service));
+        });
+    }
+
+    /** Opens a suspended account, or a terminated one whose data still exists. */
+    public function restore(Service $service, ?User $staff): void
+    {
+        $this->exclusively($service, function (Service $service) use ($staff): void {
+            if (! $service->canBeRestored()) {
+                throw new BillingException(__('This service cannot be restored.'));
+            }
+            // Never with provision: that is for new accounts.
+            $account = $this->client($service)->unsuspend($service->external_id);
+            DB::transaction(function () use ($service, $staff, $account): void {
+                $values = ['status' => ServiceStatus::Active, 'suspend_reason' => null, 'delete_after' => null];
+                if ($service->activated_at === null) {
+                    // dPanel made the account, but its answer never came: the paid time starts now.
+                    $values += $this->activation($service, is_int($account['user_id'] ?? null) ? $account['user_id'] : null);
+                    $service->orderItems()->where('kind', OrderItemKind::New)->update(['fulfilled_at' => now(), 'error' => null]);
+                }
+                $this->change($service, $values, 'restored', $staff);
+            });
+            $service->user->notify(new ServiceChanged($service));
+        });
+    }
+
+    /** dPanel closes the account now and deletes its data after 30 days. */
+    public function terminate(Service $service, User $staff, ?string $note): void
+    {
+        $this->exclusively($service, function (Service $service) use ($staff, $note): void {
+            $this->mustBe($service, ServiceStatus::Active, ServiceStatus::Suspended, ServiceStatus::Failed);
+
+            $deleteAfter = null;
+            try {
+                $account = $this->client($service)->terminate($service->external_id);
+                $deleteAfter = is_string($account['delete_after'] ?? null) ? Date::parse($account['delete_after'])->utc() : null;
+            } catch (DpanelException $e) {
+                // A failed one may never have got an account.
+                if ($e->status !== 404 || ! $e->fromPanel) {
+                    throw $e;
+                }
+            }
+
+            $hadAccount = $service->activated_at !== null;
+            $this->change($service, ['status' => ServiceStatus::Terminated, 'delete_after' => $deleteAfter], 'terminated', $staff, $note);
+            $this->cancelUnpaidUpgrade($service);
+            if ($hadAccount) {
+                $service->user->notify(new ServiceChanged($service));
+            }
+        });
+    }
+
+    /** Another plan by the staff, without an invoice. The new price counts from the next cycle. */
+    public function changePlan(Service $service, Plan $plan, User $staff): void
+    {
+        $this->exclusively($service, function (Service $service) use ($plan, $staff): void {
+            $this->mustBe($service, ServiceStatus::Active, ServiceStatus::Suspended);
+            if ($this->openUpgrade($service) !== null) {
+                throw new BillingException(__('An upgrade of this service is not finished. Cancel its invoice first.'));
+            }
+            $price = $plan->prices->first(fn (PlanPrice $price) => $price->currency === $service->currency && $price->cycle === $service->cycle)
+                ?? throw new BillingException(__('This plan has no price for the currency and cycle of the service.'));
+
+            $this->client($service)->changePlan($service->external_id, $plan->package_slug);
+            $this->change($service, [
+                'plan_id' => $plan->id, 'plan_name' => $plan->name, 'package_slug' => $plan->package_slug, 'amount' => $price->amount,
+            ], 'plan_changed', $staff, "{$service->plan_name} to {$plan->name}");
+        });
+    }
+
+    /** A link that logs the customer in to dPanel; it works once, for about a minute. */
+    public function loginUrl(Service $service): string
+    {
+        $this->mustBe($service, ServiceStatus::Active);
+        $url = $this->client($service)->loginUrl($service->external_id);
+        $isSecure = str_starts_with((string) $service->server?->url, 'https://');
+
+        return str_starts_with($url, 'https://') || (! $isSecure && str_starts_with($url, 'http://'))
+            ? $url
+            : throw new DpanelException('dPanel gave an unsafe login address.');
+    }
+
+    /** An upgrade that waits for its payment, or is paid and not done yet. */
+    public function openUpgrade(Service $service): ?OrderItem
+    {
+        return $service->orderItems()->where('kind', OrderItemKind::Upgrade)->whereNull('fulfilled_at')
+            ->whereHas('order', fn ($query) => $query->where('status', '!=', OrderStatus::Cancelled))->first();
+    }
+
+    /** Nobody should pay for a bigger plan on closed hosting. */
+    private function cancelUnpaidUpgrade(Service $service): void
+    {
+        $invoice = Invoice::query()->where('status', InvoiceStatus::Unpaid)->where('order_id', $this->openUpgrade($service)?->order_id)->whereNotNull('order_id')->first();
+        if ($invoice !== null) {
+            // With a payment on it, it stays for the staff.
+            rescue(fn () => $this->payments->cancel($invoice), report: fn (\Throwable $e) => ! $e instanceof BillingException);
+        }
+    }
+
+    private function provision(Service $service, OrderItem $item): void
+    {
+        if (! in_array($service->status, [ServiceStatus::Pending, ServiceStatus::Failed], true)) {
+            return;
+        }
+        $account = $this->client($service)->provision($service->external_id, $service->user->name, $service->user->email, $service->package_slug);
+
+        DB::transaction(function () use ($service, $item, $account): void {
+            $this->change($service, [
+                'status' => ServiceStatus::Active, ...$this->activation($service, $account['user_id']),
+            ], 'activated', null);
+            $item->update(['fulfilled_at' => now(), 'error' => null]);
+        });
+        $service->user->notify(new ServiceChanged($service));
+    }
+
+    private function upgrade(Service $service, OrderItem $item): void
+    {
+        if (! in_array($service->status, [ServiceStatus::Active, ServiceStatus::Suspended], true)) {
+            throw new BillingException(__('The service is not active, so its plan cannot be changed.'));
+        }
+        $this->client($service)->changePlan($service->external_id, $item->package_slug);
+
+        DB::transaction(function () use ($service, $item): void {
+            $this->change($service, [
+                'plan_id' => $item->plan_id, 'plan_name' => $item->plan_name, 'package_slug' => $item->package_slug, 'amount' => $item->amount,
+            ], 'upgraded', null, "{$service->plan_name} to {$item->plan_name}");
+            $item->update(['fulfilled_at' => now(), 'error' => null]);
+        });
+        $service->user->notify(new ServiceChanged($service));
+    }
+
+    /**
+     * The customer pays for the time from now, not from the order.
+     *
+     * @return array<string, mixed>
+     */
+    private function activation(Service $service, ?int $panelUserId): array
+    {
+        return [
+            'panel_user_id' => $panelUserId,
+            'activated_at' => now(),
+            'next_due_at' => now()->addMonthsNoOverflow($service->cycle->months()),
+        ];
+    }
+
+    /** @param array<string, mixed> $values */
+    private function change(Service $service, array $values, string $action, ?User $by, ?string $note = null): void
+    {
+        DB::transaction(function () use ($service, $values, $action, $by, $note): void {
+            $service->update($values);
+            $service->events()->create(['user_id' => $by?->id, 'action' => $action, 'note' => $note]);
+        });
+    }
+
+    private function mustBe(Service $service, ServiceStatus ...$allowed): void
+    {
+        if (! in_array($service->status, $allowed, true)) {
+            throw new BillingException(__('This is not possible: the service is :status.', ['status' => $service->status->value]));
+        }
+    }
+
+    private function client(Service $service): DpanelClient
+    {
+        $server = $service->server;
+
+        return $server instanceof Server ? new DpanelClient($server) : throw new BillingException(__('The server of this service was removed.'));
+    }
+
+    /** @param callable(Service): void $action gets the service as it is now */
+    private function exclusively(Service $service, callable $action): void
+    {
+        try {
+            Cache::lock("service:{$service->id}", 120)->block(5, function () use ($service, $action): void {
+                $action($service->refresh());
+            });
+        } catch (LockTimeoutException) {
+            throw new DpanelException('Another change of this service is still running. Try again in a minute.');
+        }
+    }
+}

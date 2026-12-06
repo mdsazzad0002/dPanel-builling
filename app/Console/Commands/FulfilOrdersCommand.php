@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Enums\OrderStatus;
+use App\Jobs\FulfilOrderItem;
+use App\Models\OrderItem;
+use Illuminate\Console\Command;
+
+class FulfilOrdersCommand extends Command
+{
+    protected $signature = 'billing:fulfil-orders';
+
+    protected $description = 'Queue paid orders that are not done yet, in case a job got lost';
+
+    public function handle(): int
+    {
+        // Those with an error wait for the staff. A job that still runs is unique, so it is not doubled.
+        OrderItem::query()->whereNull('fulfilled_at')->whereNull('error')->whereNotNull('service_id')
+            ->where('updated_at', '<', now()->subMinutes(10))
+            ->whereHas('order', fn ($query) => $query->where('status', OrderStatus::Paid))
+            ->get()->each(fn (OrderItem $item) => FulfilOrderItem::dispatch($item));
+
+        return self::SUCCESS;
+    }
+}

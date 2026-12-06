@@ -1,0 +1,40 @@
+<?php
+
+use App\Services\Payments\ManualGateway;
+use App\Services\Payments\PayPalGateway;
+use App\Services\Payments\SslCommerzGateway;
+
+return [
+
+    /*
+    | The host name this system signs dPanel requests with. It must be in
+    | WHMCS_ALLOWED_DOMAINS on every dPanel server.
+    */
+    'hostname' => env('BILLING_HOSTNAME') ?: parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST),
+
+    /*
+    | Staff must turn on two-factor authentication before they can open the
+    | admin area. Only meant to be off while developing.
+    */
+    'require_staff_2fa' => (bool) env('BILLING_REQUIRE_STAFF_2FA', env('APP_ENV', 'production') !== 'local'),
+
+    'monitoring' => [
+        // A new state must be seen this many checks in a row before it counts.
+        'confirm_checks' => 2,
+        'disk_percent' => 90,
+        'memory_percent' => 95,
+        'certificate_days' => 7,
+        'keep_days' => 30,
+    ],
+
+    /*
+    | Every way to pay. An administrator turns them on and fills in the
+    | credentials under Payment settings; nothing is for sale through them before.
+    */
+    'gateways' => [
+        ManualGateway::class,
+        SslCommerzGateway::class,
+        PayPalGateway::class,
+    ],
+
+];
