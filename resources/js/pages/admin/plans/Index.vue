@@ -27,7 +27,7 @@ defineOptions({
 <template>
     <Head title="Plans" />
 
-    <div class="px-4 py-6">
+    <div class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <Heading
                 title="Plans"
@@ -40,12 +40,15 @@ defineOptions({
 
         <p
             v-if="!plans.length"
-            class="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground"
+            class="rounded-2xl border border-dashed bg-card/50 p-10 text-center text-sm text-muted-foreground"
         >
             No plans yet.
         </p>
 
-        <div v-else class="overflow-x-auto rounded-lg border">
+        <div
+            v-else
+            class="overflow-x-auto rounded-2xl border bg-card shadow-sm"
+        >
             <table class="w-full text-left text-sm">
                 <thead class="border-b bg-muted/50 text-muted-foreground">
                     <tr>

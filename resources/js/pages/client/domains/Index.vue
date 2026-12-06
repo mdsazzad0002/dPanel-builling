@@ -28,7 +28,7 @@ const daysText = (days: number) =>
 <template>
     <Head title="Domains" />
 
-    <div class="px-4 py-6">
+    <div class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div class="flex flex-wrap items-start justify-between gap-x-4">
             <Heading title="Domains" description="Your domain names" />
             <Button
@@ -46,7 +46,7 @@ const daysText = (days: number) =>
 
         <div
             v-if="!domains.data.length"
-            class="flex flex-col items-center rounded-xl border border-dashed px-6 py-16 text-center"
+            class="flex flex-col items-center rounded-2xl border border-dashed bg-card/50 px-6 py-16 text-center"
         >
             <span
                 class="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary"
@@ -70,7 +70,7 @@ const daysText = (days: number) =>
             <li v-for="domain in domains.data" :key="domain.id" class="min-w-0">
                 <Link
                     :href="show(domain.id)"
-                    class="group flex h-full flex-col rounded-xl border bg-card p-5 text-card-foreground shadow-xs transition outline-none hover:border-primary/40 hover:shadow-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    class="group flex h-full flex-col rounded-2xl border bg-card p-5 text-card-foreground shadow-sm transition outline-none hover:border-primary/40 hover:shadow-md focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                     <div class="flex items-start justify-between gap-3">
                         <span

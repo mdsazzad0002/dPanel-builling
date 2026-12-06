@@ -45,7 +45,7 @@ const labels: Record<string, string> = {
 <template>
     <Head title="All hosting" />
 
-    <div class="px-4 py-6">
+    <div class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <Heading
             title="All hosting"
             description="Every customer's hosting account"
@@ -104,7 +104,7 @@ const labels: Record<string, string> = {
 
         <div
             v-if="!services.data.length"
-            class="flex flex-col items-center rounded-xl border border-dashed px-6 py-12 text-center"
+            class="flex flex-col items-center rounded-2xl border border-dashed bg-card/50 px-6 py-12 text-center"
         >
             <span
                 class="mb-4 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary"
@@ -124,7 +124,10 @@ const labels: Record<string, string> = {
                 </p>
             </template>
         </div>
-        <div v-else class="overflow-hidden rounded-xl border bg-card shadow-xs">
+        <div
+            v-else
+            class="overflow-hidden rounded-2xl border bg-card shadow-sm"
+        >
             <table class="w-full text-left text-sm">
                 <thead class="border-b bg-muted/50 text-muted-foreground">
                     <tr>

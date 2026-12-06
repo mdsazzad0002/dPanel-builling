@@ -55,7 +55,7 @@ const chosen = computed(() =>
 );
 
 const control =
-    'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
+    'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30';
 </script>
 
 <template>
@@ -69,7 +69,7 @@ const control =
 
         <Form v-bind="action" class="space-y-6" v-slot="{ errors, processing }">
             <section
-                class="space-y-6 rounded-xl border bg-card p-4 shadow-xs sm:p-6"
+                class="space-y-6 rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
             >
                 <div v-if="!tld" class="grid gap-2">
                     <Label for="name">Ending</Label>
@@ -170,7 +170,7 @@ const control =
                 </div>
             </section>
 
-            <section class="rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+            <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
                 <h3 class="font-medium">Prices for one year</h3>
                 <p class="mt-1 text-sm text-muted-foreground">
                     Without tax. Leave a currency empty if you do not sell in
@@ -223,7 +223,7 @@ const control =
                 </div>
             </section>
 
-            <div class="rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+            <div class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
                 <Label class="flex items-start gap-3" for="is_active">
                     <Checkbox
                         id="is_active"

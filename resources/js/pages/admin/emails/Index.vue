@@ -51,7 +51,7 @@ const groups = computed(() => {
         <section
             v-for="[group, templates] in groups"
             :key="group"
-            class="rounded-xl border bg-card shadow-xs"
+            class="rounded-2xl border bg-card shadow-sm"
             :aria-labelledby="`group-${group}`"
         >
             <h2

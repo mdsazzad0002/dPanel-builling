@@ -58,6 +58,10 @@ defineOptions({
 
 const page = usePage();
 
+const hour = new Date().getHours();
+const greeting =
+    hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+
 const summary = computed(() => {
     if (props.unpaid_count) {
         return props.unpaid_count === 1
@@ -131,31 +135,43 @@ const staffTiles = computed(() =>
 <template>
     <Head title="Dashboard" />
 
-    <div class="mx-auto w-full max-w-5xl space-y-8 px-4 py-8">
-        <header>
+    <div class="mx-auto w-full max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+        <header
+            class="relative isolate overflow-hidden rounded-3xl border bg-card px-6 py-8 shadow-sm sm:px-8 sm:py-10"
+        >
+            <div class="bg-glow absolute inset-0 -z-10" aria-hidden="true" />
+            <div class="bg-grid absolute inset-0 -z-10" aria-hidden="true" />
+            <p class="text-sm font-medium text-muted-foreground">
+                {{ greeting }}
+            </p>
             <h1
-                class="text-2xl font-semibold tracking-tight break-words sm:text-3xl"
+                class="mt-1 text-3xl font-extrabold tracking-tight break-words sm:text-4xl"
             >
-                Hello, {{ page.props.auth.user.name }}
+                {{ page.props.auth.user.name }}
             </h1>
-            <p class="mt-1 text-muted-foreground">{{ summary }}</p>
+            <p class="mt-2 text-muted-foreground">{{ summary }}</p>
         </header>
 
         <section v-if="staff" aria-labelledby="staff-title">
-            <h2 id="staff-title" class="mb-3 font-medium">For the staff</h2>
+            <h2
+                id="staff-title"
+                class="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+            >
+                For the staff
+            </h2>
             <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
                 <li v-for="tile in staffTiles" :key="tile.label">
                     <Link
                         :href="tile.href"
-                        class="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs transition-colors outline-none hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        class="flex h-full flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm transition duration-200 outline-none hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
                         <span class="flex items-center justify-between">
                             <span
-                                class="flex size-9 items-center justify-center rounded-lg"
+                                class="flex size-9 items-center justify-center rounded-xl"
                                 :class="
                                     tile.count
                                         ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                                        : 'bg-muted text-muted-foreground'
+                                        : 'bg-primary/10 text-primary'
                                 "
                             >
                                 <component
@@ -165,7 +181,7 @@ const staffTiles = computed(() =>
                                 />
                             </span>
                             <span
-                                class="text-2xl font-semibold tabular-nums"
+                                class="text-3xl font-bold tracking-tight tabular-nums"
                                 :class="{
                                     'text-muted-foreground': !tile.count,
                                 }"
@@ -183,12 +199,12 @@ const staffTiles = computed(() =>
         <section
             v-if="invoices.length"
             aria-labelledby="invoices-title"
-            class="overflow-hidden rounded-xl border bg-card shadow-xs"
+            class="overflow-hidden rounded-2xl border bg-card shadow-sm"
         >
             <div
-                class="flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-6"
+                class="flex items-center justify-between gap-4 border-b bg-muted/30 px-4 py-3 sm:px-6"
             >
-                <h2 id="invoices-title" class="font-medium">To pay</h2>
+                <h2 id="invoices-title" class="font-semibold">To pay</h2>
                 <Button variant="ghost" size="sm" as-child>
                     <Link :href="allInvoices()">All invoices</Link>
                 </Button>
@@ -203,7 +219,7 @@ const staffTiles = computed(() =>
                     }"
                 >
                     <span
-                        class="hidden size-10 shrink-0 items-center justify-center rounded-lg sm:flex"
+                        class="hidden size-10 shrink-0 items-center justify-center rounded-xl sm:flex"
                         :class="
                             isOverdue(invoice)
                                 ? 'bg-red-500/10 text-red-700 dark:text-red-300'
@@ -232,7 +248,7 @@ const staffTiles = computed(() =>
                             {{ formatDate(invoice.due_at) }}
                         </p>
                     </div>
-                    <p class="text-lg font-semibold tabular-nums">
+                    <p class="text-lg font-bold tabular-nums">
                         {{ formatMoney(invoice.balance, invoice.currency) }}
                     </p>
                     <p
@@ -268,12 +284,12 @@ const staffTiles = computed(() =>
         <section
             v-if="services.length"
             aria-labelledby="services-title"
-            class="overflow-hidden rounded-xl border bg-card shadow-xs"
+            class="overflow-hidden rounded-2xl border bg-card shadow-sm"
         >
             <div
-                class="flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-6"
+                class="flex items-center justify-between gap-4 border-b bg-muted/30 px-4 py-3 sm:px-6"
             >
-                <h2 id="services-title" class="font-medium">Your hosting</h2>
+                <h2 id="services-title" class="font-semibold">Your hosting</h2>
                 <Button variant="ghost" size="sm" as-child>
                     <Link :href="allServices()">All hosting</Link>
                 </Button>
@@ -285,7 +301,7 @@ const staffTiles = computed(() =>
                         class="group flex items-center gap-4 px-4 py-4 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset sm:px-6"
                     >
                         <span
-                            class="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 sm:flex"
+                            class="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex"
                         >
                             <Server class="size-5" aria-hidden="true" />
                         </span>
@@ -329,12 +345,12 @@ const staffTiles = computed(() =>
         <section
             v-if="domains.length"
             aria-labelledby="domains-title"
-            class="overflow-hidden rounded-xl border bg-card shadow-xs"
+            class="overflow-hidden rounded-2xl border bg-card shadow-sm"
         >
             <div
-                class="flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-6"
+                class="flex items-center justify-between gap-4 border-b bg-muted/30 px-4 py-3 sm:px-6"
             >
-                <h2 id="domains-title" class="font-medium">Your domains</h2>
+                <h2 id="domains-title" class="font-semibold">Your domains</h2>
                 <Button variant="ghost" size="sm" as-child>
                     <Link :href="allDomains()">All domains</Link>
                 </Button>
@@ -346,7 +362,7 @@ const staffTiles = computed(() =>
                         class="group flex items-center gap-4 px-4 py-4 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset sm:px-6"
                     >
                         <span
-                            class="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 sm:flex"
+                            class="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex"
                         >
                             <Globe class="size-5" aria-hidden="true" />
                         </span>
@@ -383,12 +399,12 @@ const staffTiles = computed(() =>
 
         <section
             v-if="showsEmpty"
-            class="flex flex-col items-center rounded-xl border bg-card px-6 py-12 text-center shadow-xs"
+            class="flex flex-col items-center rounded-2xl border bg-card px-6 py-12 text-center shadow-sm"
         >
             <span
-                class="flex size-12 items-center justify-center rounded-xl bg-primary/10"
+                class="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-lg"
             >
-                <Globe class="size-6" aria-hidden="true" />
+                <Globe class="size-7" aria-hidden="true" />
             </span>
             <template v-if="invoices.length">
                 <h2 class="mt-4 text-lg font-medium">

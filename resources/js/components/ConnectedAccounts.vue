@@ -23,7 +23,7 @@ const page = usePage();
         <div
             v-for="provider in providers"
             :key="provider.key"
-            class="flex items-center justify-between gap-4 rounded-lg border p-4"
+            class="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4 shadow-sm"
         >
             <span class="flex items-center gap-3 text-sm font-medium">
                 <SocialIcon :provider="provider.key" />

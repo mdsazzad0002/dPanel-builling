@@ -172,7 +172,7 @@ const actionLabels: Record<string, string> = {
 
 const card = 'rounded-xl border bg-card p-4 shadow-xs sm:p-6';
 const control =
-    'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
+    'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30';
 </script>
 
 <template>
@@ -238,7 +238,7 @@ const control =
             <article
                 v-for="order in waiting"
                 :key="order.id"
-                class="space-y-5 rounded-lg border bg-card p-4 shadow-xs sm:p-5"
+                class="space-y-5 rounded-2xl border bg-card p-4 shadow-sm sm:p-5"
             >
                 <div class="space-y-1">
                     <h3 class="text-base font-semibold wrap-anywhere">

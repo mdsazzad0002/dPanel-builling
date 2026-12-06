@@ -69,7 +69,7 @@ const action = props.coupon ? update.form(props.coupon.id) : store.form();
                     <select
                         id="type"
                         name="type"
-                        class="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs dark:bg-input/30"
+                        class="h-9 rounded-2xl border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30"
                     >
                         <option
                             value="percent"

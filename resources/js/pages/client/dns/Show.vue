@@ -292,7 +292,7 @@ const remove = () => {
 };
 
 const control =
-    'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 [&>option]:bg-background';
+    'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30 [&>option]:bg-background';
 </script>
 
 <template>
@@ -344,7 +344,7 @@ const control =
 
         <div
             v-if="!records.length"
-            class="mt-6 flex flex-col items-center rounded-xl border border-dashed px-6 py-16 text-center"
+            class="mt-6 flex flex-col items-center rounded-2xl border border-dashed bg-card/50 px-6 py-16 text-center"
         >
             <h2 class="font-medium">No records yet</h2>
             <p class="mt-1 max-w-sm text-sm text-muted-foreground">
@@ -403,7 +403,7 @@ const control =
 
             <div
                 v-if="!shown.length"
-                class="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground"
+                class="rounded-2xl border border-dashed bg-card/50 p-10 text-center text-sm text-muted-foreground"
             >
                 <p>No record matches.</p>
                 <Button
@@ -416,7 +416,7 @@ const control =
             </div>
             <div
                 v-else
-                class="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs"
+                class="overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm"
             >
                 <table class="block w-full text-left text-sm md:table">
                     <thead

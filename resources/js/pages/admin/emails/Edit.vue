@@ -109,7 +109,7 @@ const submit = () =>
 <template>
     <Head :title="`Email: ${template.label}`" />
 
-    <div class="px-4 py-6">
+    <div class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <Link
             :href="index()"
             class="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -142,7 +142,7 @@ const submit = () =>
                         rows="10"
                         maxlength="5000"
                         aria-describedby="body-hint"
-                        class="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                        class="w-full rounded-2xl border border-input bg-card px-3 py-2 text-sm shadow-sm outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30"
                     />
                     <p id="body-hint" class="text-sm text-muted-foreground">
                         An empty line starts a new paragraph.
@@ -238,7 +238,7 @@ const submit = () =>
                     Preview, with made-up values
                 </h2>
                 <div
-                    class="overflow-hidden rounded-xl border bg-card shadow-xs"
+                    class="overflow-hidden rounded-2xl border bg-card shadow-sm"
                 >
                     <div class="border-b bg-muted/40 px-5 py-3">
                         <p class="text-xs text-muted-foreground">

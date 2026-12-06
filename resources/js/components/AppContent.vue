@@ -15,7 +15,11 @@ const className = computed(() => props.class);
 </script>
 
 <template>
-    <SidebarInset v-if="props.variant === 'sidebar'" :class="className">
+    <SidebarInset
+        v-if="props.variant === 'sidebar'"
+        class="md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:shadow-md"
+        :class="className"
+    >
         <slot />
     </SidebarInset>
     <main

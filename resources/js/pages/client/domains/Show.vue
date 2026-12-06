@@ -259,7 +259,7 @@ const { copy, copied } = useClipboard({ legacy: true });
 
     <div class="max-w-5xl space-y-6 px-4 py-6">
         <section
-            class="rounded-xl border bg-card text-card-foreground shadow-xs"
+            class="rounded-2xl border bg-card text-card-foreground shadow-sm"
         >
             <div class="flex min-w-0 items-center gap-4 p-5 sm:p-6">
                 <span
@@ -337,7 +337,7 @@ const { copy, copied } = useClipboard({ legacy: true });
 
         <section
             v-if="isRenewable"
-            class="rounded-xl border bg-card text-card-foreground shadow-xs"
+            class="rounded-2xl border bg-card text-card-foreground shadow-sm"
         >
             <div class="flex gap-4 p-5 sm:p-6">
                 <span
@@ -396,7 +396,7 @@ const { copy, copied } = useClipboard({ legacy: true });
                                 <select
                                     id="years"
                                     v-model="years"
-                                    class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                                    class="h-9 w-full rounded-2xl border border-input bg-card px-3 text-sm shadow-sm outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30"
                                 >
                                     <option
                                         v-for="option in renewals"
@@ -494,7 +494,7 @@ const { copy, copied } = useClipboard({ legacy: true });
                 domain.status !== 'closed' &&
                 (can_manage || domain.nameservers.length)
             "
-            class="flex gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xs sm:p-6"
+            class="flex gap-4 rounded-2xl border bg-card p-5 text-card-foreground shadow-sm sm:p-6"
         >
             <span
                 class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
@@ -639,7 +639,7 @@ const { copy, copied } = useClipboard({ legacy: true });
 
         <section
             v-if="can_manage"
-            class="rounded-xl border bg-card text-card-foreground shadow-xs"
+            class="rounded-2xl border bg-card text-card-foreground shadow-sm"
         >
             <div class="flex gap-4 p-5 sm:p-6">
                 <span

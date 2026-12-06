@@ -109,7 +109,7 @@ const actionLabels: Record<string, string> = {
 };
 
 const control =
-    'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
+    'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30';
 const textLink =
     'font-medium underline-offset-4 hover:underline focus-visible:underline';
 </script>
@@ -228,7 +228,7 @@ const textLink =
         </p>
 
         <div class="grid items-start gap-6 lg:grid-cols-2">
-            <section class="rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+            <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
                 <h2 class="mb-4 font-medium">Details</h2>
                 <dl class="space-y-3 text-sm">
                     <div class="flex justify-between gap-6">
@@ -258,7 +258,7 @@ const textLink =
                 </dl>
             </section>
 
-            <section class="rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+            <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
                 <h2 class="mb-4 font-medium">Invoices</h2>
                 <p
                     v-if="!invoices.length"
@@ -291,7 +291,7 @@ const textLink =
             </section>
         </div>
 
-        <section class="rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+        <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
             <h2 class="mb-4 font-medium">History</h2>
             <p v-if="!events.length" class="text-sm text-muted-foreground">
                 Nothing has happened yet.

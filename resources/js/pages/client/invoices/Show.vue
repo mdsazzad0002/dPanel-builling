@@ -85,7 +85,7 @@ const message = computed(() => {
 
         <section
             v-if="invoice.balance && !inReview"
-            class="space-y-4 rounded-lg border p-4 sm:p-6"
+            class="space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
         >
             <h2 class="font-medium">
                 Pay {{ formatMoney(invoice.balance, invoice.currency) }}
@@ -142,7 +142,10 @@ const message = computed(() => {
             </div>
         </section>
 
-        <section v-if="payments.length" class="rounded-lg border p-4 sm:p-6">
+        <section
+            v-if="payments.length"
+            class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
+        >
             <h2 class="mb-3 font-medium">Payments</h2>
             <ul class="space-y-2 text-sm">
                 <li

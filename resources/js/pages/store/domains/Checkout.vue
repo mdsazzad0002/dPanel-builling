@@ -167,7 +167,7 @@ const fields = [
             <div class="space-y-6">
                 <section
                     v-if="isTransfer"
-                    class="rounded-xl border bg-card p-5 shadow-xs sm:p-6"
+                    class="rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
                 >
                     <h2 class="text-lg font-medium">Transfer code</h2>
                     <p
@@ -196,7 +196,7 @@ const fields = [
 
                 <section
                     v-else
-                    class="rounded-xl border bg-card p-5 shadow-xs sm:p-6"
+                    class="rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
                 >
                     <h2 class="text-lg font-medium">
                         <label for="years">For how long?</label>
@@ -206,7 +206,7 @@ const fields = [
                             id="years"
                             v-model.number="chosenYears"
                             :disabled="max_years === 1 || isLoading"
-                            class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                            class="h-9 w-full rounded-2xl border border-input bg-card px-3 text-sm shadow-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30"
                             @change="reload"
                         >
                             <option
@@ -222,7 +222,7 @@ const fields = [
                 </section>
 
                 <fieldset
-                    class="rounded-xl border bg-card p-5 shadow-xs sm:p-6"
+                    class="rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
                 >
                     <legend class="float-left mb-1 w-full text-lg font-medium">
                         Nameservers
@@ -243,7 +243,7 @@ const fields = [
                         <label
                             v-for="own in [false, true]"
                             :key="String(own)"
-                            class="flex cursor-pointer items-start gap-3 rounded-lg border p-4 text-sm transition-colors hover:bg-muted/50 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                            class="flex cursor-pointer items-start gap-3 rounded-2xl border bg-card p-4 text-sm shadow-sm transition-colors hover:bg-muted/50 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
                         >
                             <input
                                 v-model="isOwn"
@@ -299,7 +299,7 @@ const fields = [
                 </fieldset>
 
                 <fieldset
-                    class="rounded-xl border bg-card p-5 shadow-xs sm:p-6"
+                    class="rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
                 >
                     <legend class="float-left mb-1 w-full text-lg font-medium">
                         Owner and billing details
@@ -340,7 +340,7 @@ const fields = [
                                 name="country"
                                 required
                                 autocomplete="country"
-                                class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                                class="h-9 w-full rounded-2xl border border-input bg-card px-3 text-sm shadow-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30"
                             >
                                 <option value="">Choose a country</option>
                                 <option
@@ -359,7 +359,7 @@ const fields = [
             </div>
 
             <aside
-                class="space-y-5 rounded-xl border bg-card p-5 text-sm shadow-xs sm:p-6 lg:sticky lg:top-6"
+                class="space-y-5 rounded-2xl border bg-card p-5 text-sm shadow-sm sm:p-6 lg:sticky lg:top-6"
             >
                 <div>
                     <h2 class="text-lg font-medium">Your order</h2>

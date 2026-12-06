@@ -111,7 +111,7 @@ const orderLink = (result: Result) =>
                 v-if="sells_domains"
                 v-bind="search.form()"
                 role="search"
-                class="mt-6 flex gap-2 rounded-xl border bg-card p-2 shadow-xs sm:mt-8"
+                class="mt-6 flex gap-2 rounded-2xl border bg-card p-2 shadow-sm sm:mt-8"
                 v-slot="{ processing }"
             >
                 <Input
@@ -141,7 +141,7 @@ const orderLink = (result: Result) =>
     <div class="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
         <div
             v-if="!sells_domains"
-            class="mx-auto flex max-w-md flex-col items-center rounded-xl border bg-card px-6 py-12 text-center shadow-xs"
+            class="mx-auto flex max-w-md flex-col items-center rounded-2xl border bg-card px-6 py-12 text-center shadow-sm"
         >
             <span
                 class="flex size-12 items-center justify-center rounded-xl bg-primary/10"
@@ -212,7 +212,7 @@ const orderLink = (result: Result) =>
             <section
                 v-if="exact"
                 aria-labelledby="exact-name"
-                class="mb-10 rounded-xl border bg-card p-6 shadow-xs sm:p-8"
+                class="mb-10 rounded-2xl border bg-card p-6 shadow-sm sm:p-8"
                 :class="{
                     'border-primary/40':
                         exact.price &&
@@ -220,7 +220,7 @@ const orderLink = (result: Result) =>
                 }"
             >
                 <span
-                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-current/20 ring-inset"
                     :class="looks[exact.availability].tone"
                 >
                     <span
@@ -297,7 +297,7 @@ const orderLink = (result: Result) =>
                     {{ exact ? 'Other endings' : 'Choose an ending' }}
                 </h2>
                 <ul
-                    class="mt-4 divide-y overflow-hidden rounded-xl border bg-card shadow-xs"
+                    class="mt-4 divide-y overflow-hidden rounded-2xl border bg-card shadow-sm"
                 >
                     <li
                         v-for="item in others"
@@ -371,7 +371,7 @@ const orderLink = (result: Result) =>
             <section v-if="prices.length" aria-labelledby="prices">
                 <h2 id="prices" class="text-lg font-medium">Prices</h2>
                 <div
-                    class="mt-4 overflow-hidden rounded-xl border bg-card shadow-xs"
+                    class="mt-4 overflow-hidden rounded-2xl border bg-card shadow-sm"
                 >
                     <table class="w-full text-sm tabular-nums">
                         <thead class="border-b bg-muted/50 text-left">

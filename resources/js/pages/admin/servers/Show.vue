@@ -137,7 +137,7 @@ const figures = computed(() => [
             <div
                 v-for="figure in figures"
                 :key="figure.label"
-                class="rounded-lg border p-4"
+                class="rounded-2xl border bg-card p-4 shadow-sm"
             >
                 <dt class="text-sm text-muted-foreground">
                     {{ figure.label }}
@@ -222,7 +222,10 @@ const figures = computed(() => [
             <p v-if="!checks.length" class="text-sm text-muted-foreground">
                 Not checked yet.
             </p>
-            <div v-else class="overflow-x-auto rounded-lg border">
+            <div
+                v-else
+                class="overflow-x-auto rounded-2xl border bg-card shadow-sm"
+            >
                 <table class="w-full text-left text-sm">
                     <thead class="border-b bg-muted/50 text-muted-foreground">
                         <tr>

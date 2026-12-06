@@ -6,7 +6,7 @@ defineProps<{ invoice: InvoiceDetails }>();
 </script>
 
 <template>
-    <div class="rounded-lg border p-4 text-sm sm:p-6">
+    <div class="rounded-2xl border bg-card p-4 text-sm shadow-sm sm:p-6">
         <div class="grid gap-6 sm:grid-cols-3">
             <div>
                 <p class="text-muted-foreground">From</p>

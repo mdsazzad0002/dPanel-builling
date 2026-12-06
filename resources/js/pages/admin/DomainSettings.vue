@@ -49,7 +49,7 @@ defineOptions({
             />
             <Form
                 v-bind="update.form()"
-                class="space-y-4 rounded-xl border bg-card p-4 shadow-xs sm:p-6"
+                class="space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
                 :options="{ preserveScroll: true }"
                 v-slot="{ errors, processing }"
             >
@@ -60,7 +60,7 @@ defineOptions({
                         name="nameservers"
                         rows="4"
                         maxlength="2000"
-                        class="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                        class="w-full rounded-2xl border border-input bg-card px-3 py-2 font-mono text-sm shadow-sm outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30"
                         :value="nameservers"
                         :placeholder="'ns1.example.com\nns2.example.com'"
                         autocapitalize="none"
@@ -86,7 +86,7 @@ defineOptions({
                 <article
                     v-for="item in registrars"
                     :key="item.key"
-                    class="rounded-xl border bg-card shadow-xs"
+                    class="rounded-2xl border bg-card shadow-sm"
                 >
                     <Form
                         v-bind="saveRegistrar.form(item.key)"

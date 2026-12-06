@@ -133,7 +133,7 @@ const notice = computed(() => {
 
     <div class="max-w-5xl space-y-6 px-4 py-6">
         <section
-            class="rounded-xl border bg-card text-card-foreground shadow-xs"
+            class="rounded-2xl border bg-card text-card-foreground shadow-sm"
         >
             <div
                 class="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
@@ -236,7 +236,7 @@ const notice = computed(() => {
 
         <section
             v-if="renewal"
-            class="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xs"
+            class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5 text-card-foreground shadow-sm"
             :class="{ 'border-amber-500/40': renewal.is_overdue }"
         >
             <div class="flex min-w-0 items-center gap-4">
@@ -274,7 +274,7 @@ const notice = computed(() => {
 
         <section
             v-if="open_upgrade"
-            class="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xs"
+            class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5 text-card-foreground shadow-sm"
         >
             <div class="flex min-w-0 items-center gap-4">
                 <span
@@ -312,7 +312,7 @@ const notice = computed(() => {
                 <div
                     v-for="row in current"
                     :key="row.label"
-                    class="flex flex-col rounded-xl border bg-card p-4 text-card-foreground shadow-xs"
+                    class="flex flex-col rounded-2xl border bg-card p-4 text-card-foreground shadow-sm"
                 >
                     <dt class="text-sm text-muted-foreground">
                         <span
@@ -344,7 +344,7 @@ const notice = computed(() => {
                 <li
                     v-for="option in upgrades"
                     :key="option.id"
-                    class="flex min-w-0 flex-col rounded-xl border bg-card p-5 text-card-foreground shadow-xs"
+                    class="flex min-w-0 flex-col rounded-2xl border bg-card p-5 text-card-foreground shadow-sm"
                 >
                     <h3 class="font-semibold tracking-tight break-words">
                         {{ option.name }}
@@ -449,7 +449,7 @@ const notice = computed(() => {
         <section v-if="invoices.length">
             <h2 class="mb-3 font-medium">Invoices</h2>
             <ul
-                class="divide-y overflow-hidden rounded-xl border bg-card text-sm text-card-foreground shadow-xs"
+                class="divide-y overflow-hidden rounded-2xl border bg-card text-sm text-card-foreground shadow-sm"
             >
                 <li v-for="invoice in invoices" :key="invoice.id">
                     <Link

@@ -99,7 +99,7 @@ const statusLabels: Record<PaymentStatus, string> = {
 
         <section
             v-if="order_items.length || domain_orders.length"
-            class="rounded-lg border p-4 text-sm sm:p-6"
+            class="rounded-2xl border bg-card p-4 text-sm shadow-sm sm:p-6"
         >
             <h2 class="mb-3 font-medium">Order</h2>
             <p v-for="item in order_items" :key="item.id">
@@ -126,7 +126,9 @@ const statusLabels: Record<PaymentStatus, string> = {
             <p v-if="coupon">Coupon: {{ coupon }}</p>
         </section>
 
-        <section class="rounded-lg border p-4 text-sm sm:p-6">
+        <section
+            class="rounded-2xl border bg-card p-4 text-sm shadow-sm sm:p-6"
+        >
             <h2 class="mb-3 font-medium">Payments</h2>
             <p v-if="!payments.length" class="text-muted-foreground">
                 No payments yet.
@@ -229,7 +231,7 @@ const statusLabels: Record<PaymentStatus, string> = {
                 invoice.balance &&
                 !payments.some((payment) => payment.status === 'review')
             "
-            class="rounded-lg border p-4 text-sm sm:p-6"
+            class="rounded-2xl border bg-card p-4 text-sm shadow-sm sm:p-6"
         >
             <h2 class="mb-3 font-medium">Record a payment you received</h2>
             <Form

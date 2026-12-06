@@ -73,7 +73,7 @@ const providers: {
 ];
 
 const selectClass =
-    'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs dark:bg-input/30';
+    'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-xs dark:bg-input/30';
 
 const saving = computed(() => form.processing);
 

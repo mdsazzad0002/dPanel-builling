@@ -12,7 +12,9 @@ const year = new Date().getFullYear();
 
 <template>
     <div class="flex min-h-svh flex-col bg-background text-foreground">
-        <header class="border-b">
+        <header
+            class="sticky top-0 z-30 border-b bg-background/75 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60"
+        >
             <div
                 class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6"
             >
@@ -60,11 +62,47 @@ const year = new Date().getFullYear();
             <slot />
         </main>
 
-        <footer class="border-t">
-            <p
-                class="mx-auto w-full max-w-6xl px-4 py-8 text-sm text-muted-foreground sm:px-6"
+        <footer class="border-t bg-muted/30">
+            <div
+                class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6"
             >
-                © {{ year }} {{ page.props.name }}
+                <div class="space-y-3">
+                    <Link :href="home()" class="flex items-center">
+                        <AppLogo />
+                    </Link>
+                    <p
+                        v-if="page.props.tagline"
+                        class="max-w-sm text-sm text-muted-foreground"
+                    >
+                        {{ page.props.tagline }}
+                    </p>
+                </div>
+                <nav
+                    class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground"
+                    aria-label="Footer"
+                >
+                    <Link :href="home()" class="hover:text-foreground"
+                        >Hosting</Link
+                    >
+                    <Link
+                        v-if="page.props.sells_domains"
+                        :href="search()"
+                        class="hover:text-foreground"
+                        >Domains</Link
+                    >
+                    <Link
+                        :href="page.props.auth.user ? dashboard() : login()"
+                        class="hover:text-foreground"
+                        >{{
+                            page.props.auth.user ? 'Dashboard' : 'Log in'
+                        }}</Link
+                    >
+                </nav>
+            </div>
+            <p
+                class="mx-auto w-full max-w-6xl border-t px-4 py-6 text-xs text-muted-foreground sm:px-6"
+            >
+                © {{ year }} {{ page.props.name }}. All rights reserved.
             </p>
         </footer>
     </div>

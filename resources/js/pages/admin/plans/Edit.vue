@@ -77,7 +77,7 @@ const matchingServers = computed(() =>
 );
 
 const control =
-    'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
+    'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30';
 </script>
 
 <template>
@@ -181,7 +181,7 @@ const control =
                     <div
                         v-for="currency in currencies"
                         :key="currency"
-                        class="rounded-lg border p-4"
+                        class="rounded-2xl border bg-card p-4 shadow-sm"
                     >
                         <div
                             class="mb-2 grid grid-cols-3 gap-2 text-xs text-muted-foreground"

@@ -61,7 +61,7 @@ function look(tld: Tld): { label: string; tone: string } {
 
         <div
             v-if="!tlds.length"
-            class="flex flex-col items-center rounded-xl border border-dashed px-6 py-14 text-center"
+            class="flex flex-col items-center rounded-2xl border border-dashed bg-card/50 px-6 py-14 text-center"
         >
             <span
                 class="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary"
@@ -80,7 +80,7 @@ function look(tld: Tld): { label: string; tone: string } {
 
         <ul
             v-else
-            class="divide-y overflow-hidden rounded-xl border bg-card shadow-xs"
+            class="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm"
         >
             <li
                 v-for="tld in tlds"
@@ -95,7 +95,7 @@ function look(tld: Tld): { label: string; tone: string } {
                             >.{{ tld.name }}</Link
                         >
                         <span
-                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap"
+                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ring-1 ring-current/20 ring-inset"
                             :class="look(tld).tone"
                         >
                             <span

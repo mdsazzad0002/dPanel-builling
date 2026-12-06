@@ -108,7 +108,7 @@ const submit = () => form.submit(update(), { preserveScroll: true });
 
         <div
             v-if="to_terminate"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 text-sm shadow-sm"
         >
             <p class="flex items-center gap-2">
                 <Ban class="size-4 text-destructive" aria-hidden="true" />
@@ -129,7 +129,7 @@ const submit = () => form.submit(update(), { preserveScroll: true });
         </div>
 
         <form class="space-y-6" @submit.prevent="submit">
-            <section class="rounded-xl border bg-card shadow-xs">
+            <section class="rounded-2xl border bg-card shadow-sm">
                 <h2 class="border-b px-5 py-4 font-medium">
                     When hosting is due
                 </h2>
@@ -268,7 +268,7 @@ const submit = () => form.submit(update(), { preserveScroll: true });
                 </ol>
             </section>
 
-            <section class="rounded-xl border bg-card shadow-xs">
+            <section class="rounded-2xl border bg-card shadow-sm">
                 <h2 class="border-b px-5 py-4 font-medium">Domains</h2>
                 <div class="flex gap-4 px-5 py-5">
                     <span

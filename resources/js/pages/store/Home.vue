@@ -77,15 +77,23 @@ function limitLines(limits: PackageLimits): string[] {
 <template>
     <Head title="Hosting plans" />
 
-    <section class="border-b bg-primary/5">
+    <section class="relative isolate overflow-hidden border-b">
+        <div class="bg-glow absolute inset-0 -z-10" aria-hidden="true" />
+        <div class="bg-grid absolute inset-0 -z-10" aria-hidden="true" />
         <div
-            class="mx-auto w-full max-w-6xl px-4 py-14 text-center sm:px-6 sm:py-20"
+            class="mx-auto w-full max-w-6xl px-4 py-16 text-center sm:px-6 sm:py-24"
         >
-            <p class="font-medium break-words text-muted-foreground">
+            <p
+                class="inline-flex max-w-full items-center gap-2 rounded-full border bg-card/70 px-3 py-1 text-sm font-medium break-words text-muted-foreground shadow-sm backdrop-blur"
+            >
+                <span
+                    class="size-1.5 shrink-0 rounded-full bg-primary"
+                    aria-hidden="true"
+                />
                 {{ page.props.name }}
             </p>
             <h1
-                class="mx-auto mt-3 max-w-3xl text-4xl font-semibold tracking-tight text-balance break-words sm:text-5xl lg:text-6xl"
+                class="text-gradient mx-auto mt-5 max-w-3xl pb-1 text-4xl font-extrabold tracking-tight text-balance break-words sm:text-5xl lg:text-6xl"
             >
                 {{ page.props.tagline || 'Hosting plans' }}
             </h1>
@@ -99,7 +107,7 @@ function limitLines(limits: PackageLimits): string[] {
                 <Form
                     v-bind="search.form()"
                     role="search"
-                    class="flex gap-2 rounded-xl border bg-card p-2 shadow-xs"
+                    class="flex gap-2 rounded-2xl border bg-card p-2 shadow-lg ring-4 ring-primary/5"
                     v-slot="{ processing }"
                 >
                     <Input
@@ -131,7 +139,7 @@ function limitLines(limits: PackageLimits): string[] {
     <div class="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
         <div
             v-if="!plans.length"
-            class="mx-auto flex max-w-md flex-col items-center rounded-xl border bg-card px-6 py-12 text-center shadow-xs"
+            class="mx-auto flex max-w-md flex-col items-center rounded-2xl border bg-card px-6 py-12 text-center shadow-sm"
         >
             <span
                 class="flex size-12 items-center justify-center rounded-xl bg-primary/10"
@@ -196,15 +204,19 @@ function limitLines(limits: PackageLimits): string[] {
                 <article
                     v-for="plan in visiblePlans"
                     :key="plan.id"
-                    class="flex w-full max-w-md flex-col rounded-xl border bg-card p-6 shadow-xs transition hover:border-primary/40 hover:shadow-md sm:w-[calc(50%-0.75rem)] sm:p-8 lg:w-[calc((100%-3rem)/3)]"
+                    class="group relative flex w-full max-w-md flex-col overflow-hidden rounded-3xl border bg-card p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg sm:w-[calc(50%-0.75rem)] sm:p-8 lg:w-[calc((100%-3rem)/3)]"
                 >
-                    <h2 class="text-xl font-semibold break-words">
+                    <div
+                        class="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent opacity-0 transition group-hover:opacity-100"
+                        aria-hidden="true"
+                    />
+                    <h2 class="text-xl font-bold break-words">
                         {{ plan.name }}
                     </h2>
                     <div class="mt-4 tabular-nums">
                         <p class="flex flex-wrap items-baseline gap-x-2">
                             <span
-                                class="text-4xl font-semibold tracking-tight"
+                                class="text-5xl font-extrabold tracking-tight"
                                 >{{
                                     formatMoney(plan.price.amount, currency)
                                 }}</span
@@ -255,9 +267,13 @@ function limitLines(limits: PackageLimits): string[] {
                             class="flex gap-3"
                         >
                             <span
-                                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10"
+                                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
                             >
-                                <Check class="size-3" aria-hidden="true" />
+                                <Check
+                                    class="size-3"
+                                    stroke-width="3"
+                                    aria-hidden="true"
+                                />
                             </span>
                             <span class="min-w-0 break-words">{{ line }}</span>
                         </li>

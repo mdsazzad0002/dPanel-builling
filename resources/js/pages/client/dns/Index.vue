@@ -73,7 +73,7 @@ const empty = computed(() => {
 
         <div
             v-if="problem || !zones.length"
-            class="flex flex-col items-center rounded-xl border border-dashed px-6 py-16 text-center"
+            class="flex flex-col items-center rounded-2xl border border-dashed bg-card/50 px-6 py-16 text-center"
         >
             <span
                 class="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary"
@@ -97,7 +97,7 @@ const empty = computed(() => {
 
         <ul
             v-else
-            class="divide-y overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs"
+            class="divide-y overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm"
         >
             <li v-for="zone in zones" :key="zone.id">
                 <Link

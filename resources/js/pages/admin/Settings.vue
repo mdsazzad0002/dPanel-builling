@@ -133,7 +133,7 @@ const color = ref(props.settings.primary_color ?? '');
                 <select
                     id="default_currency"
                     name="default_currency"
-                    class="w-32 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs dark:bg-input/30"
+                    class="w-32 rounded-2xl border border-input bg-card px-3 py-2 text-sm shadow-sm dark:bg-input/30"
                     :value="settings.default_currency"
                 >
                     <option
