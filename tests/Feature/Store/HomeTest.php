@@ -85,14 +85,15 @@ class HomeTest extends TestCase
         $this->plan('Big', ['BDT' => 90000])->update(['category' => 'vps']);
         $this->plan('Secret', ['BDT' => 90000], public: false)->update(['category' => 'email']);
 
-        $this->get(route('home', ['category' => 'vps']))->assertInertia(fn ($page) => $page
-            ->where('category', 'vps')
+        $this->get(route('home'))->assertInertia(fn ($page) => $page
+            ->where('categories', array_map(fn (PlanCategory $category) => $category->toArray(), [
+                PlanCategory::Shared, PlanCategory::Business, PlanCategory::Reseller, PlanCategory::WordPress, PlanCategory::Vps, PlanCategory::Email,
+            ]))
             ->where('plans.0.category', 'vps')->where('plans.1.category', 'wordpress')->where('plans.1.is_featured', true)
             ->where('store_categories', [
                 PlanCategory::WordPress->toArray(),
                 PlanCategory::Vps->toArray(),
             ]));
-        $this->get(route('home', ['category' => 'gaming']))->assertInertia(fn ($page) => $page->where('category', null));
     }
 
     public function test_it_shows_the_endings_and_payment_methods_that_can_be_used(): void

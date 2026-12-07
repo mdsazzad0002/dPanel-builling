@@ -138,7 +138,7 @@ const control =
                     </option>
                 </select>
                 <p class="text-sm text-muted-foreground">
-                    Visitors pick a category in the menu of the store. The plan
+                    Each category is its own section on the home page. The plan
                     is still set up as the dPanel package below.
                 </p>
                 <InputError :message="errors.category" />

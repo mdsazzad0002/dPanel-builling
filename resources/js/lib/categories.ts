@@ -12,7 +12,12 @@ export const categoryIcons: Record<string, Component> = {
     email: Mail,
 };
 
-/** The plans of one category on the home page. */
+/** The id of the section of one category on the home page. */
+export function categoryAnchor(category: string): string {
+    return `plans-${category}`;
+}
+
+/** The section of one category on the home page. */
 export function categoryUrl(category: string): string {
-    return `${home.url({ query: { category } })}#plans`;
+    return `${home.url()}#${categoryAnchor(category)}`;
 }

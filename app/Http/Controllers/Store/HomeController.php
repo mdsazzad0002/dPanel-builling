@@ -45,7 +45,6 @@ class HomeController extends Controller
             'currencies' => $currencies,
             'cycles' => array_map(fn (BillingCycle $cycle) => ['value' => $cycle->value, 'months' => $cycle->months()], BillingCycle::cases()),
             'categories' => array_map(fn (PlanCategory $category) => $category->toArray(), PlanCategory::cases()),
-            'category' => PlanCategory::tryFrom($request->string('category')->toString())?->value,
             'sells_domains' => $tlds->isNotEmpty(),
             // Cheapest first is not the point: these are the ones the company put first.
             'endings' => $tlds->map(fn (Tld $tld) => ['tld' => $tld->name, 'register' => $tld->priceIn($currency)?->register])

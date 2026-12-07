@@ -3,15 +3,15 @@
 namespace App\Enums;
 
 /**
- * The shelf a plan is shown on in the store. Every plan is still a dPanel
+ * The section a plan is shown in on the home page, in this order. Every plan is still a dPanel
  * package: the category only groups plans for visitors.
  */
 enum PlanCategory: string
 {
     case Shared = 'shared';
-    case WordPress = 'wordpress';
     case Business = 'business';
     case Reseller = 'reseller';
+    case WordPress = 'wordpress';
     case Vps = 'vps';
     case Email = 'email';
 

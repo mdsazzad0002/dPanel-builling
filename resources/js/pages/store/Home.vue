@@ -18,10 +18,10 @@ import {
     TrendingUp,
     Wallet,
 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { categoryIcons } from '@/lib/categories';
+import { categoryAnchor, categoryIcons } from '@/lib/categories';
 import { cycleLabels, formatMoney, formatStorage } from '@/lib/format';
 import { dashboard, home, register } from '@/routes';
 import { show as checkout } from '@/routes/checkout';
@@ -34,8 +34,6 @@ const props = defineProps<{
     currencies: string[];
     cycles: { value: string; months: number }[];
     categories: PlanCategoryInfo[];
-    /** From the menu: ?category=vps */
-    category: string | null;
     sells_domains: boolean;
     endings: { tld: string; register: number }[];
     payment_methods: string[];
@@ -49,25 +47,9 @@ const shelves = computed(() =>
         props.plans.some((plan) => plan.category === item.value),
     ),
 );
-const picked = ref<string | null>(props.category);
-watch(
-    () => props.category,
-    (value) => (picked.value = value),
-);
-const shelf = computed(() =>
-    shelves.value.some((item) => item.value === picked.value)
-        ? picked.value
-        : null,
-);
-const shelfPlans = computed(() =>
-    shelf.value === null
-        ? props.plans
-        : props.plans.filter((plan) => plan.category === shelf.value),
-);
-
 const soldCycles = computed(() =>
     props.cycles.filter((cycle) =>
-        shelfPlans.value.some((plan) => plan.prices[cycle.value]),
+        props.plans.some((plan) => plan.prices[cycle.value]),
     ),
 );
 const chosen = ref<string | null>(null);
@@ -77,28 +59,41 @@ const cycle = computed(
         soldCycles.value.find((item) => item.value === chosen.value) ??
         soldCycles.value[0],
 );
-const visiblePlans = computed(() =>
-    shelfPlans.value.flatMap((plan) => {
-        const price = cycle.value && plan.prices[cycle.value.value];
 
-        if (!price || !cycle.value) {
-            return [];
-        }
+/** A plan that is not sold in the chosen cycle shows its first one instead. */
+function priced(plan: StorePlan) {
+    const sold =
+        cycle.value && plan.prices[cycle.value.value]
+            ? cycle.value
+            : soldCycles.value.find((item) => plan.prices[item.value]);
+    const price = sold && plan.prices[sold.value];
 
-        const { months } = cycle.value;
+    if (!sold || !price) {
+        return [];
+    }
 
-        return [
-            {
-                ...plan,
-                price,
-                // Only when it is exact: a rounded price is not the price.
-                monthly:
-                    months > 1 && price.amount % months === 0
-                        ? price.amount / months
-                        : null,
-            },
-        ];
-    }),
+    return [
+        {
+            ...plan,
+            price,
+            cycle: sold,
+            // Only when it is exact: a rounded price is not the price.
+            monthly:
+                sold.months > 1 && price.amount % sold.months === 0
+                    ? price.amount / sold.months
+                    : null,
+        },
+    ];
+}
+
+// Every category is a section of its own.
+const sections = computed(() =>
+    shelves.value.map((item) => ({
+        ...item,
+        plans: props.plans
+            .filter((plan) => plan.category === item.value)
+            .flatMap(priced),
+    })),
 );
 
 /** The lowest monthly price of a category, when it is sold by the month. */
@@ -109,13 +104,6 @@ function fromPrice(category: string): number | null {
         .filter((amount): amount is number => amount !== undefined);
 
     return amounts.length ? Math.min(...amounts) : null;
-}
-
-function showShelf(category: string | null): void {
-    picked.value = category;
-    document
-        .getElementById('plans')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 const count = (amount: number, one: string, many: string) =>
@@ -456,10 +444,9 @@ const questions = computed(() => [
         </div>
         <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <li v-for="item in shelves" :key="item.value">
-                <button
-                    type="button"
+                <a
+                    :href="`#${categoryAnchor(item.value)}`"
                     class="group flex h-full w-full flex-col rounded-3xl border bg-card p-6 text-left shadow-sm transition duration-300 outline-none hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg focus-visible:ring-4 focus-visible:ring-ring/20"
-                    @click="showShelf(item.value)"
                 >
                     <span
                         class="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground"
@@ -500,7 +487,7 @@ const questions = computed(() => [
                             aria-hidden="true"
                         />
                     </span>
-                </button>
+                </a>
             </li>
         </ul>
     </section>
@@ -521,10 +508,7 @@ const questions = computed(() => [
                 id="plans-title"
                 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl"
             >
-                {{
-                    shelves.find((item) => item.value === shelf)?.label ??
-                    'Plans and prices'
-                }}
+                Plans and prices
             </h2>
             <p class="mt-3 text-muted-foreground">
                 Simple prices, no surprises. Pick how often you want to pay.
@@ -547,36 +531,8 @@ const questions = computed(() => [
 
         <template v-else>
             <div
-                class="mt-10 mb-10 flex flex-col items-center gap-3 lg:flex-row lg:justify-center"
+                class="mt-10 flex flex-col items-center gap-3 lg:flex-row lg:justify-center"
             >
-                <div
-                    v-if="shelves.length > 1"
-                    class="flex max-w-full gap-1 overflow-x-auto rounded-xl border bg-muted/50 p-1"
-                    role="group"
-                    aria-label="Category"
-                >
-                    <Button
-                        size="sm"
-                        :variant="shelf === null ? 'default' : 'ghost'"
-                        :aria-pressed="shelf === null"
-                        @click="picked = null"
-                        >All</Button
-                    >
-                    <Button
-                        v-for="item in shelves"
-                        :key="item.value"
-                        size="sm"
-                        :variant="shelf === item.value ? 'default' : 'ghost'"
-                        :aria-pressed="shelf === item.value"
-                        @click="picked = item.value"
-                    >
-                        <component
-                            :is="categoryIcons[item.value]"
-                            aria-hidden="true"
-                        />
-                        {{ item.label }}</Button
-                    >
-                </div>
                 <div
                     v-if="soldCycles.length > 1"
                     class="flex flex-wrap justify-center gap-1 rounded-xl border bg-muted/50 p-1"
@@ -621,132 +577,156 @@ const questions = computed(() => [
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-stretch justify-center gap-6">
-                <article
-                    v-for="plan in visiblePlans"
-                    :key="plan.id"
-                    class="group relative flex w-full max-w-md flex-col rounded-3xl border bg-card p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:w-[calc(50%-0.75rem)] sm:p-8 lg:w-[calc((100%-3rem)/3)]"
-                    :class="
-                        plan.is_featured
-                            ? 'border-primary shadow-lg ring-4 ring-primary/10'
-                            : 'hover:border-primary/40'
-                    "
-                >
-                    <span
-                        v-if="plan.is_featured"
-                        class="absolute -top-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-bold whitespace-nowrap text-primary-foreground shadow-md"
+            <section
+                v-for="section in sections"
+                :id="categoryAnchor(section.value)"
+                :key="section.value"
+                class="mt-16 scroll-mt-24"
+                :aria-labelledby="`${categoryAnchor(section.value)}-title`"
+            >
+                <div class="text-center">
+                    <h3
+                        :id="`${categoryAnchor(section.value)}-title`"
+                        class="text-2xl font-bold tracking-tight sm:text-3xl"
                     >
-                        <Sparkles class="size-3.5" aria-hidden="true" />
-                        Most popular
-                    </span>
-                    <div class="flex items-center gap-3">
-                        <span
-                            class="flex size-10 shrink-0 items-center justify-center rounded-xl"
-                            :class="
-                                plan.is_featured
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'bg-primary/10 text-primary'
-                            "
-                        >
-                            <component
-                                :is="categoryIcons[plan.category] ?? Package"
-                                class="size-5"
-                                aria-hidden="true"
-                            />
-                        </span>
-                        <h3 class="text-xl font-bold break-words">
-                            {{ plan.name }}
-                        </h3>
-                    </div>
-                    <p
-                        v-if="plan.description"
-                        class="mt-3 text-sm break-words text-muted-foreground"
-                    >
-                        {{ plan.description }}
+                        {{ section.label }}
+                    </h3>
+                    <p class="mt-2 text-muted-foreground">
+                        {{ section.description }}
                     </p>
-                    <div class="mt-6 tabular-nums">
-                        <p class="flex flex-wrap items-baseline gap-x-2">
-                            <span
-                                class="text-5xl font-extrabold tracking-tight"
-                                >{{
-                                    formatMoney(plan.price.amount, currency)
-                                }}</span
-                            >
-                            <span class="text-sm text-muted-foreground"
-                                >/
-                                {{
-                                    cycle.months === 1
-                                        ? 'month'
-                                        : `${cycle.months} months`
-                                }}</span
-                            >
-                        </p>
-                        <p
-                            v-if="plan.monthly"
-                            class="mt-2 text-sm text-muted-foreground"
-                        >
-                            That is
-                            <span class="font-medium text-foreground">{{
-                                formatMoney(plan.monthly, currency)
-                            }}</span>
-                            a month
-                        </p>
-                        <p
-                            v-if="plan.price.setup_fee"
-                            class="mt-1 text-sm text-muted-foreground"
-                        >
-                            plus
-                            {{ formatMoney(plan.price.setup_fee, currency) }}
-                            setup, once
-                        </p>
-                    </div>
-
-                    <Button
-                        size="lg"
-                        class="mt-6 h-11 w-full"
-                        :variant="plan.is_featured ? 'default' : 'outline'"
-                        as-child
+                </div>
+                <div
+                    class="mt-8 flex flex-wrap items-stretch justify-center gap-6"
+                >
+                    <article
+                        v-for="plan in section.plans"
+                        :key="plan.id"
+                        class="group relative flex w-full max-w-md flex-col rounded-3xl border bg-card p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:w-[calc(50%-0.75rem)] sm:p-8 lg:w-[calc((100%-3rem)/3)]"
+                        :class="
+                            plan.is_featured
+                                ? 'border-primary shadow-lg ring-4 ring-primary/10'
+                                : 'hover:border-primary/40'
+                        "
                     >
-                        <Link
-                            :href="
-                                checkout(plan.id, {
-                                    query: { currency, cycle: cycle.value },
-                                })
-                            "
-                            :aria-label="`Order ${plan.name}`"
-                            >Order now <ArrowRight aria-hidden="true"
-                        /></Link>
-                    </Button>
-
-                    <ul class="mt-8 space-y-3 border-t pt-6 text-sm">
-                        <li
-                            v-for="line in [
-                                ...limitLines(plan.limits),
-                                ...plan.features,
-                            ]"
-                            :key="line"
-                            class="flex gap-3"
+                        <span
+                            v-if="plan.is_featured"
+                            class="absolute -top-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-bold whitespace-nowrap text-primary-foreground shadow-md"
                         >
+                            <Sparkles class="size-3.5" aria-hidden="true" />
+                            Most popular
+                        </span>
+                        <div class="flex items-center gap-3">
                             <span
-                                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
+                                class="flex size-10 shrink-0 items-center justify-center rounded-xl"
+                                :class="
+                                    plan.is_featured
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-primary/10 text-primary'
+                                "
                             >
-                                <Check
-                                    class="size-3"
-                                    stroke-width="3"
+                                <component
+                                    :is="
+                                        categoryIcons[plan.category] ?? Package
+                                    "
+                                    class="size-5"
                                     aria-hidden="true"
                                 />
                             </span>
-                            <span class="min-w-0 break-words">{{ line }}</span>
-                        </li>
-                    </ul>
-                </article>
-            </div>
-            <p
-                v-if="!visiblePlans.length"
-                class="text-center text-muted-foreground"
-            >
-                No plan in this category is sold in {{ currency }}.
-            </p>
+                            <h4 class="text-xl font-bold break-words">
+                                {{ plan.name }}
+                            </h4>
+                        </div>
+                        <p
+                            v-if="plan.description"
+                            class="mt-3 text-sm break-words text-muted-foreground"
+                        >
+                            {{ plan.description }}
+                        </p>
+                        <div class="mt-6 tabular-nums">
+                            <p class="flex flex-wrap items-baseline gap-x-2">
+                                <span
+                                    class="text-5xl font-extrabold tracking-tight"
+                                    >{{
+                                        formatMoney(plan.price.amount, currency)
+                                    }}</span
+                                >
+                                <span class="text-sm text-muted-foreground"
+                                    >/
+                                    {{
+                                        plan.cycle.months === 1
+                                            ? 'month'
+                                            : `${plan.cycle.months} months`
+                                    }}</span
+                                >
+                            </p>
+                            <p
+                                v-if="plan.monthly"
+                                class="mt-2 text-sm text-muted-foreground"
+                            >
+                                That is
+                                <span class="font-medium text-foreground">{{
+                                    formatMoney(plan.monthly, currency)
+                                }}</span>
+                                a month
+                            </p>
+                            <p
+                                v-if="plan.price.setup_fee"
+                                class="mt-1 text-sm text-muted-foreground"
+                            >
+                                plus
+                                {{
+                                    formatMoney(plan.price.setup_fee, currency)
+                                }}
+                                setup, once
+                            </p>
+                        </div>
+
+                        <Button
+                            size="lg"
+                            class="mt-6 h-11 w-full"
+                            :variant="plan.is_featured ? 'default' : 'outline'"
+                            as-child
+                        >
+                            <Link
+                                :href="
+                                    checkout(plan.id, {
+                                        query: {
+                                            currency,
+                                            cycle: plan.cycle.value,
+                                        },
+                                    })
+                                "
+                                :aria-label="`Order ${plan.name}`"
+                                >Order now <ArrowRight aria-hidden="true"
+                            /></Link>
+                        </Button>
+
+                        <ul class="mt-8 space-y-3 border-t pt-6 text-sm">
+                            <li
+                                v-for="line in [
+                                    ...limitLines(plan.limits),
+                                    ...plan.features,
+                                ]"
+                                :key="line"
+                                class="flex gap-3"
+                            >
+                                <span
+                                    class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
+                                >
+                                    <Check
+                                        class="size-3"
+                                        stroke-width="3"
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                                <span class="min-w-0 break-words">{{
+                                    line
+                                }}</span>
+                            </li>
+                        </ul>
+                    </article>
+                </div>
+            </section>
         </template>
     </section>
 
