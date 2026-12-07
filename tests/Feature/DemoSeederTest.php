@@ -6,6 +6,7 @@ use App\Jobs\FulfilDomainOrder;
 use App\Jobs\FulfilOrderItem;
 use App\Models\Domain;
 use App\Models\Invoice;
+use App\Models\Plan;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\User;
@@ -42,11 +43,25 @@ class DemoSeederTest extends TestCase
         Queue::assertNotPushed(FulfilDomainOrder::class);
         Notification::assertNothingSent();
 
-        $this->get(route('home'))->assertOk()->assertInertia(fn ($page) => $page->has('plans', 3));
+        $this->get(route('home'))->assertOk()->assertInertia(fn ($page) => $page->has('plans', 9));
         $client = User::query()->where('email', DemoSeeder::CLIENT)->firstOrFail();
         $this->post(route('login.store'), ['email' => DemoSeeder::CLIENT, 'password' => 'password']);
         $this->assertAuthenticatedAs($client);
         $this->get(route('dashboard'))->assertOk()->assertInertia(fn ($page) => $page->has('services', 2)->where('unpaid_count', 2));
+    }
+
+    public function test_run_again_it_adds_only_the_missing_plans(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $this->assertSame(['business' => 3, 'reseller' => 3, 'shared' => 3], Plan::query()->toBase()->pluck('category')->countBy()->sortKeys()->all());
+        Plan::query()->where('name', 'Business Max')->firstOrFail()->delete();
+        Plan::query()->where('name', 'Starter')->firstOrFail()->update(['name' => 'My starter']);
+
+        $this->seed(DemoSeeder::class);
+
+        $this->assertSame(9, Plan::query()->count());
+        $this->assertTrue(Plan::query()->where('name', 'My starter')->exists());
+        $this->get(route('home'))->assertInertia(fn ($page) => $page->has('plans', 9));
     }
 
     public function test_it_refuses_to_run_in_production(): void

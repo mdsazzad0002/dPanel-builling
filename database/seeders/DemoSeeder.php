@@ -35,7 +35,8 @@ use Illuminate\Support\Str;
 /**
  * A shop that has been open for half a year, to look at and to show.
  *
- * It only adds rows, and keeps settings that exist. Nothing is sent and no
+ * It only adds rows, and keeps settings that exist. Run again, it only adds
+ * the demo plans that are missing. Nothing is sent and no
  * server or registrar is asked: all addresses end in .test, which never exists.
  * Everybody's password is `password`, so it refuses to run in production.
  */
@@ -44,6 +45,19 @@ class DemoSeeder extends Seeder
     public const ADMIN = 'admin@demo.test';
 
     public const CLIENT = 'client@demo.test';
+
+    /** Storage in GB, websites, databases, mailboxes and bandwidth in GB (0 is unlimited), by plan. */
+    private const PACKAGES = [
+        'Starter' => [5, 1, 1, 5, 100],
+        'Plus' => [10, 2, 3, 10, 250],
+        'Pro' => [20, 4, 8, 20, 500],
+        'Business' => [25, 5, 10, 25, 0],
+        'Business Plus' => [50, 10, 20, 50, 0],
+        'Business Max' => [80, 20, 40, 80, 0],
+        'Agency' => [100, 30, 60, 100, 0],
+        'Agency Plus' => [200, 60, 120, 200, 0],
+        'Agency Max' => [400, 120, 240, 400, 0],
+    ];
 
     private const NAMESERVERS = ['ns1.demo.test', 'ns2.demo.test'];
 
@@ -66,7 +80,11 @@ class DemoSeeder extends Seeder
             return;
         }
         if (User::query()->where('email', self::ADMIN)->exists()) {
-            $this->command?->warn('The demo data is already there.');
+            $this->servers = Server::query()->whereIn('url', array_map($this->serverUrl(...), ['Dhaka 1', 'Singapore 1']))->get()->keyBy('name')->all();
+            if ($this->servers !== []) {
+                DB::transaction($this->plans(...));
+            }
+            $this->command?->warn('The demo data is already there. Only missing demo plans were added.');
 
             return;
         }
@@ -74,7 +92,8 @@ class DemoSeeder extends Seeder
         try {
             DB::transaction(function (): void {
                 $this->shop();
-                $this->serversAndPlans();
+                $this->servers();
+                $this->plans();
                 $this->domainPrices();
                 $this->customers();
             });
@@ -102,17 +121,11 @@ class DemoSeeder extends Seeder
         Coupon::query()->firstOrCreate(['code' => 'DEMO10'], ['percent' => 10, 'is_active' => true, 'once_per_client' => true]);
     }
 
-    private function serversAndPlans(): void
+    private function servers(): void
     {
-        $packages = [
-            // storage in GB, websites, databases, mailboxes, bandwidth in GB (0 is unlimited)
-            'demo-starter' => ['Starter', 5, 1, 1, 5, 100],
-            'demo-business' => ['Business', 25, 5, 10, 25, 0],
-            'demo-agency' => ['Agency', 100, 30, 60, 100, 0],
-        ];
         foreach (['Dhaka 1' => [ServerStatus::Up, 41, 58], 'Singapore 1' => [ServerStatus::Degraded, 67, 93]] as $name => [$status, $memory, $disk]) {
             $server = Server::query()->create([
-                'name' => $name, 'url' => 'https://'.Str::slug($name).'.demo.test', 'client_id' => 'demo', 'secret' => Str::random(64), 'max_accounts' => 200,
+                'name' => $name, 'url' => $this->serverUrl($name), 'client_id' => 'demo', 'secret' => Str::random(64), 'max_accounts' => 200,
             ]);
             $server->forceFill(['status' => $status, 'status_changed_at' => now()->subDays(9), 'last_checked_at' => now(), 'packages_synced_at' => now()])->save();
             for ($hours = 12; $hours >= 0; $hours--) {
@@ -126,35 +139,67 @@ class DemoSeeder extends Seeder
                     'problems' => $status === ServerStatus::Degraded ? ["Disk is {$disk}% full."] : [],
                 ])->forceFill(['created_at' => now()->subHours($hours)])->save();
             }
-            foreach ($packages as $slug => [$label, $storage, $websites, $databases, $mailboxes, $bandwidth]) {
-                $server->packages()->create([
-                    'slug' => $slug, 'name' => $label, 'storage_mb' => $storage * 1024, 'websites' => $websites,
-                    'databases' => $databases, 'mailboxes' => $mailboxes, 'bandwidth_gb' => $bandwidth,
-                ]);
-            }
             $this->servers[$name] = $server;
         }
+    }
 
+    private function serverUrl(string $name): string
+    {
+        return 'https://'.Str::slug($name).'.demo.test';
+    }
+
+    /** Three for each of the main categories. Plans that exist stay as they are. */
+    private function plans(): void
+    {
+        $ssl = 'Free SSL certificates';
+        $backups = 'Daily backups';
+        $support = 'Priority support';
         $plans = [
-            'Starter' => ['For your first website', ['Free SSL certificates'], 25000, 299, 'shared', false],
-            'Business' => ['For shops and growing companies', ['Free SSL certificates', 'Daily backups'], 60000, 699, 'business', true],
-            'Agency' => ['For people who host many customers', ['Free SSL certificates', 'Daily backups', 'Priority support'], 150000, 1799, 'reseller', false],
+            // description, features, a month in BDT and in USD, category, featured
+            'Starter' => ['For your first website', [$ssl], 25000, 299, 'shared', false],
+            'Plus' => ['For a blog and a small shop', [$ssl, 'Weekly backups'], 40000, 449, 'shared', true],
+            'Pro' => ['For a few busy websites', [$ssl, $backups], 55000, 599, 'shared', false],
+            'Business' => ['For shops and growing companies', [$ssl, $backups], 60000, 699, 'business', true],
+            'Business Plus' => ['For companies with several websites', [$ssl, $backups, $support], 90000, 999, 'business', false],
+            'Business Max' => ['For large shops with many visitors', [$ssl, $backups, $support], 130000, 1499, 'business', false],
+            'Agency' => ['For people who host many customers', [$ssl, $backups, $support], 150000, 1799, 'reseller', false],
+            'Agency Plus' => ['For agencies that keep growing', [$ssl, $backups, $support], 250000, 2899, 'reseller', true],
+            'Agency Max' => ['For a hosting company of your own', [$ssl, $backups, $support], 400000, 4599, 'reseller', false],
         ];
-        foreach ($plans as $name => [$description, $features, $bdt, $usd, $category, $featured]) {
-            $plan = Plan::query()->create([
-                'name' => $name, 'description' => $description, 'features' => $features,
-                'package_slug' => 'demo-'.strtolower($name), 'category' => $category, 'is_featured' => $featured,
-                'is_public' => true, 'sort_order' => count($this->plans) + 1,
+        foreach (array_keys($plans) as $index => $name) {
+            [$description, $features, $bdt, $usd, $category, $featured] = $plans[$name];
+            $slug = 'demo-'.Str::slug($name);
+            $plan = Plan::query()->firstOrCreate(['package_slug' => $slug], [
+                'name' => $name, 'description' => $description, 'features' => $features, 'category' => $category,
+                'is_featured' => $featured, 'is_public' => true, 'sort_order' => $index + 1,
             ]);
-            foreach (['BDT' => $bdt, 'USD' => $usd] as $currency => $amount) {
-                // Two months for free when somebody pays for a year.
-                foreach (['monthly' => 1, 'quarterly' => 3, 'annually' => 10] as $cycle => $times) {
-                    $plan->prices()->create(['currency' => $currency, 'cycle' => $cycle, 'amount' => $amount * $times]);
-                }
+            if ($plan->wasRecentlyCreated) {
+                $this->sell($plan, self::PACKAGES[$name], ['BDT' => $bdt, 'USD' => $usd]);
             }
-            $plan->servers()->attach(array_column($this->servers, 'id'));
             $this->plans[$name] = $plan->load('prices');
         }
+    }
+
+    /**
+     * @param  array{int, int, int, int, int}  $package
+     * @param  array<string, int>  $amounts  a month, by currency
+     */
+    private function sell(Plan $plan, array $package, array $amounts): void
+    {
+        [$storage, $websites, $databases, $mailboxes, $bandwidth] = $package;
+        foreach ($this->servers as $server) {
+            $server->packages()->firstOrCreate(['slug' => $plan->package_slug], [
+                'name' => $plan->name, 'storage_mb' => $storage * 1024, 'websites' => $websites,
+                'databases' => $databases, 'mailboxes' => $mailboxes, 'bandwidth_gb' => $bandwidth,
+            ]);
+        }
+        foreach ($amounts as $currency => $amount) {
+            // Two months for free when somebody pays for a year.
+            foreach (['monthly' => 1, 'quarterly' => 3, 'annually' => 10] as $cycle => $times) {
+                $plan->prices()->create(['currency' => $currency, 'cycle' => $cycle, 'amount' => $amount * $times]);
+            }
+        }
+        $plan->servers()->attach(array_column($this->servers, 'id'));
     }
 
     private function domainPrices(): void
