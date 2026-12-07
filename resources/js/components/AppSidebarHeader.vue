@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
-import CustomerMenu from '@/components/CustomerMenu.vue';
-import CustomerSearch from '@/components/CustomerSearch.vue';
+import AccountMenu from '@/components/AccountMenu.vue';
+import HeaderSearch from '@/components/HeaderSearch.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItem } from '@/types';
@@ -16,9 +14,6 @@ withDefaults(
         breadcrumbs: () => [],
     },
 );
-
-const page = usePage();
-const isCustomer = computed(() => page.props.auth.user?.role !== 'admin');
 </script>
 
 <template>
@@ -32,9 +27,9 @@ const isCustomer = computed(() => page.props.auth.user?.role !== 'admin');
             </template>
         </div>
         <div class="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
-            <CustomerSearch v-if="isCustomer" />
+            <HeaderSearch />
             <ThemeToggle class="shrink-0" />
-            <CustomerMenu v-if="isCustomer" />
+            <AccountMenu />
         </div>
     </header>
 </template>

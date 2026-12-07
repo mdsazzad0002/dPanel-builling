@@ -42,7 +42,7 @@ const groups = computed(() => {
 <template>
     <Head title="Emails" />
 
-    <div class="max-w-3xl space-y-6 px-4 py-6">
+    <div class="max-w-3xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <Heading
             title="Emails"
             description="What customers get by email. Change the words; the design and the button stay."

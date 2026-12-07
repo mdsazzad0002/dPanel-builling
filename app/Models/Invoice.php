@@ -7,6 +7,7 @@ use App\Enums\InvoiceStatus;
 use App\Enums\PaymentStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -98,5 +99,15 @@ class Invoice extends Model
     public function notices(): HasMany
     {
         return $this->hasMany(InvoiceNotice::class);
+    }
+
+    /**
+     * A customer says it is paid, and the staff have to look.
+     *
+     * @param  Builder<Invoice>  $query
+     */
+    public static function toCheck(Builder $query): void
+    {
+        $query->whereHas('payments', fn (Builder $query) => $query->where('status', PaymentStatus::Review));
     }
 }

@@ -64,7 +64,7 @@ const submit = () => form.submit(update(), { preserveScroll: true });
 <template>
     <Head title="Automation" />
 
-    <div class="max-w-3xl space-y-8 px-4 py-6">
+    <div class="max-w-3xl space-y-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <Heading
             title="Automation"
             description="Renewal invoices, reminders and suspensions happen by themselves, on these days"

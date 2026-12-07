@@ -1,36 +1,46 @@
 <script setup lang="ts">
-import { Form, Head, Link } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import { Download } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
+import ListToolbar from '@/components/ListToolbar.vue';
 import PageLinks from '@/components/PageLinks.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import SortHeader from '@/components/SortHeader.vue';
+import { openRow, useListQuery } from '@/composables/useListQuery';
+import type { ListQuery } from '@/composables/useListQuery';
 import { formatDate, formatMoney } from '@/lib/format';
-import { index, show } from '@/routes/admin/invoices';
+import { index, pdf, show } from '@/routes/admin/invoices';
 import type { InvoiceRow, Paginated } from '@/types/billing';
 
-defineProps<{
+const props = defineProps<{
     invoices: Paginated<
-        InvoiceRow & { customer: { name: string; email: string } }
+        InvoiceRow & {
+            customer: { name: string; email: string };
+            in_review: boolean;
+        }
     >;
-    filter: string;
-    filters: string[];
-    search: string;
-    review_count: number;
+    list: ListQuery;
+    counts: Record<string, number>;
 }>();
 
 defineOptions({
     layout: { breadcrumbs: [{ title: 'All invoices', href: index() }] },
 });
 
-const labels: Record<string, string> = {
-    '': 'All',
-    review: 'Payment to check',
-    unpaid: 'Unpaid',
-    overdue: 'Overdue',
-    paid: 'Paid',
-    cancelled: 'Cancelled',
-};
+const { isLoading, change, type, sortBy } = useListQuery(
+    index.url(),
+    () => props.list,
+);
+
+const filters = [
+    { value: '', label: 'All' },
+    { value: 'review', label: 'Payment to check' },
+    { value: 'unpaid', label: 'Unpaid' },
+    { value: 'overdue', label: 'Overdue' },
+    { value: 'paid', label: 'Paid' },
+    { value: 'cancelled', label: 'Cancelled' },
+];
 </script>
 
 <template>
@@ -42,101 +52,134 @@ const labels: Record<string, string> = {
             description="Every customer's orders and payments"
         />
 
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap gap-1" role="group" aria-label="Filter">
-                <Button
-                    v-for="item in ['', ...filters]"
-                    :key="item"
-                    size="sm"
-                    :variant="item === filter ? 'default' : 'ghost'"
-                    as-child
-                >
-                    <Link
-                        :href="
-                            index({
-                                query: {
-                                    filter: item || undefined,
-                                    search: search || undefined,
-                                },
-                            })
-                        "
-                        >{{ labels[item]
-                        }}<template v-if="item === 'review' && review_count">
-                            ({{ review_count }})</template
-                        ></Link
-                    >
-                </Button>
-            </div>
-            <Form v-bind="index.form()" class="flex gap-2">
-                <input
-                    v-if="filter"
-                    type="hidden"
-                    name="filter"
-                    :value="filter"
-                />
-                <Input
-                    name="search"
-                    type="search"
-                    :default-value="search"
-                    placeholder="Number, name or email"
-                    aria-label="Search invoices"
-                />
-                <Button type="submit" variant="outline">Search</Button>
-            </Form>
-        </div>
-
         <p
-            v-if="!invoices.data.length"
+            v-if="!counts['']"
             class="rounded-2xl border border-dashed bg-card/50 p-10 text-center text-sm text-muted-foreground"
         >
             No invoices here.
         </p>
         <div
             v-else
-            class="overflow-x-auto rounded-2xl border bg-card shadow-sm"
+            class="overflow-hidden rounded-2xl border bg-card shadow-sm"
         >
-            <table class="w-full text-left text-sm">
-                <thead class="border-b bg-muted/50 text-muted-foreground">
-                    <tr>
-                        <th class="p-3 font-medium">Invoice</th>
-                        <th class="p-3 font-medium">Customer</th>
-                        <th class="p-3 font-medium">Status</th>
-                        <th class="p-3 font-medium">Due</th>
-                        <th class="p-3 text-right font-medium">Total</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="invoice in invoices.data"
-                        :key="invoice.id"
-                        class="border-b align-top last:border-0"
-                    >
-                        <td class="p-3">
-                            <Link
-                                :href="show(invoice.id)"
-                                class="font-medium underline-offset-4 hover:underline"
-                                >{{ invoice.number }}</Link
+            <ListToolbar
+                :filters="filters"
+                :counts="counts"
+                :filter="list.filter"
+                :search="list.search"
+                placeholder="Number, name or email"
+                :is-loading="isLoading"
+                @filter="change({ filter: $event })"
+                @search="type"
+            />
+            <div
+                class="overflow-x-auto transition-opacity"
+                :class="{ 'opacity-60': isLoading }"
+                :aria-busy="isLoading"
+            >
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b text-muted-foreground">
+                        <tr>
+                            <SortHeader
+                                column="created_at"
+                                :list="list"
+                                @sort="sortBy"
+                                >Invoice</SortHeader
                             >
-                            <div class="text-xs text-muted-foreground">
-                                {{ formatDate(invoice.created_at) }}
-                            </div>
-                        </td>
-                        <td class="p-3">
-                            {{ invoice.customer.name }}
-                            <div class="text-xs text-muted-foreground">
-                                {{ invoice.customer.email }}
-                            </div>
-                        </td>
-                        <td class="p-3">
-                            <InvoiceStatusBadge :invoice="invoice" />
-                        </td>
-                        <td class="p-3">{{ formatDate(invoice.due_at) }}</td>
-                        <td class="p-3 text-right">
-                            {{ formatMoney(invoice.total, invoice.currency) }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                            <th class="hidden p-3 font-medium md:table-cell">
+                                Customer
+                            </th>
+                            <th class="p-3 font-medium">Status</th>
+                            <SortHeader
+                                class="hidden sm:table-cell"
+                                column="due_at"
+                                :list="list"
+                                @sort="sortBy"
+                                >Due</SortHeader
+                            >
+                            <th class="p-3 text-right font-medium">Total</th>
+                            <th class="p-3">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="invoice in invoices.data"
+                            :key="invoice.id"
+                            class="cursor-pointer border-b align-top transition-colors last:border-0 hover:bg-muted/50"
+                            @click="openRow($event, show.url(invoice.id))"
+                        >
+                            <td class="p-3">
+                                <Link
+                                    :href="show(invoice.id)"
+                                    class="font-medium whitespace-nowrap underline-offset-4 hover:underline"
+                                    >{{ invoice.number }}</Link
+                                >
+                                <div class="text-xs text-muted-foreground">
+                                    {{ formatDate(invoice.created_at) }}
+                                </div>
+                                <div
+                                    class="mt-1 text-xs wrap-anywhere text-muted-foreground md:hidden"
+                                >
+                                    {{ invoice.customer.name }}
+                                </div>
+                            </td>
+                            <td class="hidden p-3 wrap-anywhere md:table-cell">
+                                {{ invoice.customer.name }}
+                                <div class="text-xs text-muted-foreground">
+                                    {{ invoice.customer.email }}
+                                </div>
+                            </td>
+                            <td class="p-3">
+                                <InvoiceStatusBadge :invoice="invoice" />
+                            </td>
+                            <td
+                                class="hidden p-3 whitespace-nowrap sm:table-cell"
+                            >
+                                {{ formatDate(invoice.due_at) }}
+                            </td>
+                            <td class="p-3 text-right">
+                                {{
+                                    formatMoney(invoice.total, invoice.currency)
+                                }}
+                            </td>
+                            <td class="p-3">
+                                <div class="flex justify-end gap-1">
+                                    <Button
+                                        v-if="invoice.in_review"
+                                        size="sm"
+                                        as-child
+                                        ><Link
+                                            :href="show(invoice.id)"
+                                            :aria-label="`Check the payment of ${invoice.number}`"
+                                            >Check payment</Link
+                                        ></Button
+                                    >
+                                    <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        class="hidden size-8 sm:inline-flex"
+                                        as-child
+                                        ><a
+                                            :href="pdf.url(invoice.id)"
+                                            :aria-label="`Download invoice ${invoice.number}`"
+                                            ><Download aria-hidden="true" /></a
+                                    ></Button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr v-if="!invoices.data.length">
+                            <td
+                                colspan="6"
+                                class="p-10 text-center text-muted-foreground"
+                            >
+                                Nothing found.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
         <PageLinks :page="invoices" />
     </div>

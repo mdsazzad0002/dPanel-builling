@@ -26,6 +26,12 @@ declare module '@inertiajs/core' {
             brand: Brand;
             auth: Auth;
             unpaid_invoices: number;
+            /** Only for admins. */
+            staff_todo: {
+                services: number;
+                domains: number;
+                invoices: number;
+            } | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

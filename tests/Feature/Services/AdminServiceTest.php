@@ -96,8 +96,8 @@ class AdminServiceTest extends BillingTestCase
         foreach ($expected as $filter => $services) {
             $this->get(route('admin.services.index', ['filter' => $filter]))->assertInertia(fn (Assert $page) => $page
                 ->component('admin/services/Index')
-                ->where('filter', $filter)
-                ->where('attention_count', 1)
+                ->where('list.filter', $filter)
+                ->where('counts.attention', 1)->where('counts.', 5)->where('counts.active', 1)
                 ->where('services.data', fn (Collection $rows) => $rows->pluck('id')->all() === array_map(fn (Service $service) => $service->id, $services)
                     && $rows->every(fn (array $row) => $row['needs_attention'] === ($row['id'] === $failed->id))));
         }

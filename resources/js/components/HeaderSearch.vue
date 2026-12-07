@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { Globe, ReceiptText, Search, Server } from '@lucide/vue';
 import { onClickOutside, useDebounceFn, useEventListener } from '@vueuse/core';
-import { ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { search } from '@/routes';
+import { search as adminSearch } from '@/routes/admin';
 
 type Result = {
     type: 'service' | 'domain' | 'invoice';
@@ -13,6 +14,9 @@ type Result = {
 };
 
 const icons = { service: Server, domain: Globe, invoice: ReceiptText };
+
+const page = usePage();
+const isAdmin = computed(() => page.props.auth.user?.role === 'admin');
 
 const box = useTemplateRef<HTMLElement>('box');
 const input = useTemplateRef<HTMLInputElement>('input');
@@ -34,10 +38,15 @@ const find = useDebounceFn(async () => {
     request = mine;
 
     try {
-        const response = await fetch(search.url({ query: { search: q } }), {
-            headers: { Accept: 'application/json' },
-            signal: mine.signal,
-        });
+        const response = await fetch(
+            (isAdmin.value ? adminSearch : search).url({
+                query: { search: q },
+            }),
+            {
+                headers: { Accept: 'application/json' },
+                signal: mine.signal,
+            },
+        );
 
         if (!response.ok) {
             throw new Error(String(response.status));
@@ -114,12 +123,16 @@ useEventListener('keydown', (event: KeyboardEvent) => {
             role="combobox"
             class="h-9 w-full rounded-lg border bg-card pr-3 pl-9 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:pr-16"
             placeholder="Search"
-            aria-label="Search your hosting, domains and invoices"
+            :aria-label="
+                isAdmin
+                    ? 'Search customers, hosting, domains and invoices'
+                    : 'Search your hosting, domains and invoices'
+            "
             aria-autocomplete="list"
-            aria-controls="customer-search-results"
+            aria-controls="header-search-results"
             :aria-expanded="isOpen"
             :aria-activedescendant="
-                isOpen && active >= 0 ? `customer-search-${active}` : undefined
+                isOpen && active >= 0 ? `header-search-${active}` : undefined
             "
             autocomplete="off"
             maxlength="100"
@@ -139,14 +152,10 @@ useEventListener('keydown', (event: KeyboardEvent) => {
             v-show="isOpen"
             class="absolute top-full right-0 z-50 mt-2 w-full min-w-64 overflow-hidden rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg"
         >
-            <ul
-                id="customer-search-results"
-                role="listbox"
-                aria-label="Results"
-            >
+            <ul id="header-search-results" role="listbox" aria-label="Results">
                 <li
                     v-for="(result, position) in results ?? []"
-                    :id="`customer-search-${position}`"
+                    :id="`header-search-${position}`"
                     :key="result.url"
                     role="option"
                     :aria-selected="position === active"

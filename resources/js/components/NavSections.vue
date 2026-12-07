@@ -52,7 +52,8 @@ watch(
     () => {
         for (const section of props.sections) {
             open[section.title] =
-                section.items.some(isActive) || (open[section.title] ?? true);
+                section.items.some(isActive) ||
+                (open[section.title] ?? !section.isClosed);
         }
     },
     { immediate: true },
@@ -135,7 +136,7 @@ const look =
                                             class="rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white tabular-nums"
                                             >{{ item.count
                                             }}<span class="sr-only">
-                                                unpaid</span
+                                                {{ item.countOf }}</span
                                             ></span
                                         >
                                     </Link>

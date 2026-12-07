@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\IpAddressController;
 use App\Http\Controllers\Admin\LoginSettingController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Admin\VpsPackageController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('search', SearchController::class)->middleware('throttle:120,1')->name('search');
     Route::post('servers/{server}/check', [ServerController::class, 'check'])->middleware('throttle:20,1')->name('servers.check');
     Route::post('servers/{server}/packages', [ServerController::class, 'syncPackages'])->middleware('throttle:20,1')->name('servers.packages.sync');
     Route::resource('servers', ServerController::class);

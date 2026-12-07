@@ -66,7 +66,7 @@ const statusLabels: Record<PaymentStatus, string> = {
 <template>
     <Head :title="`Invoice ${invoice.number}`" />
 
-    <div class="max-w-4xl space-y-6 px-4 py-6">
+    <div class="max-w-4xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <Heading

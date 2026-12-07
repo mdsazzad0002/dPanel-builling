@@ -59,14 +59,27 @@ class DashboardController extends Controller
                 ->orderByRaw('expires_at is null')->orderBy('expires_at')->orderBy('id')
                 ->limit(self::ROWS)->get()->map($this->domainRow(...)),
             'staff' => $user->role === UserRole::Admin ? $this->staffCounts() : null,
+            'latest' => $user->role === UserRole::Admin ? $this->latest() : null,
         ]);
+    }
+
+    /** @return array<string, mixed> of all customers, for the staff */
+    private function latest(): array
+    {
+        return [
+            'invoices' => Invoice::query()->with('user')->latest('id')->limit(self::ROWS)->get()
+                ->map(fn (Invoice $invoice) => [...$this->invoiceRow($invoice), 'customer' => $invoice->user->name]),
+            'services' => Service::query()->with('user')->latest('id')->limit(self::ROWS)->get()
+                ->map(fn (Service $service) => [...$this->serviceRow($service), 'customer' => $service->user->name]),
+            'servers' => Server::query()->orderBy('name')->get(['id', 'name', 'status', 'is_active']),
+        ];
     }
 
     /** @return array<string, int> each as the admin page it links to counts it */
     private function staffCounts(): array
     {
         return [
-            'review' => Invoice::query()->whereHas('payments', fn (Builder $query) => $query->where('status', PaymentStatus::Review))->count(),
+            'review' => Invoice::query()->tap(Invoice::toCheck(...))->count(),
             'attention' => Service::query()->tap(Service::needingAttention(...))->count(),
             'terminate' => Service::query()->tap(Service::toTerminate(...))->count(),
             'domains' => Domain::query()->tap(Domain::needingAttention(...))->count(),

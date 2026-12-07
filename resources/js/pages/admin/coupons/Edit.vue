@@ -32,7 +32,7 @@ const action = props.coupon ? update.form(props.coupon.id) : store.form();
 <template>
     <Head :title="title" />
 
-    <div class="max-w-xl px-4 py-6">
+    <div class="max-w-xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <Heading
             :title="title"
             description="A discount on the first invoice of an order"

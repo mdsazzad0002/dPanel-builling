@@ -4,6 +4,7 @@ import { Plus } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import ServerStatusBadge from '@/components/ServerStatusBadge.vue';
 import { Button } from '@/components/ui/button';
+import { openRow } from '@/composables/useListQuery';
 import { formatDateTime, formatPercent } from '@/lib/format';
 import { create, index, show } from '@/routes/admin/servers';
 import type { Server } from '@/types/server';
@@ -41,7 +42,7 @@ defineOptions({
             class="overflow-x-auto rounded-2xl border bg-card shadow-sm"
         >
             <table class="w-full text-left text-sm">
-                <thead class="border-b bg-muted/50 text-muted-foreground">
+                <thead class="border-b bg-muted/30 text-muted-foreground">
                     <tr>
                         <th class="p-3 font-medium">Server</th>
                         <th class="p-3 font-medium">Status</th>
@@ -56,7 +57,8 @@ defineOptions({
                     <tr
                         v-for="server in servers"
                         :key="server.id"
-                        class="border-b last:border-0"
+                        class="cursor-pointer border-b transition-colors last:border-0 hover:bg-muted/50"
+                        @click="openRow($event, show.url(server.id))"
                     >
                         <td class="p-3">
                             <Link

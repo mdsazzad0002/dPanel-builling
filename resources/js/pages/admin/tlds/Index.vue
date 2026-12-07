@@ -48,7 +48,7 @@ function look(tld: Tld): { label: string; tone: string } {
 <template>
     <Head title="Domain prices" />
 
-    <div class="max-w-5xl px-4 py-6">
+    <div class="max-w-5xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div class="flex flex-wrap items-start justify-between gap-x-4">
             <Heading
                 title="Domain prices"

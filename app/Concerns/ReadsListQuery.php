@@ -34,6 +34,22 @@ trait ReadsListQuery
     }
 
     /**
+     * Also finds it by its customer, for the staff.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @param  list<string>  $columns
+     */
+    protected function searchWithCustomer(Builder $query, array $columns, string $search): void
+    {
+        if ($search === '') {
+            return;
+        }
+        $like = $this->like($search);
+        $query->where(fn (Builder $query) => $query->whereAny($columns, 'like', $like)
+            ->orWhereHas('user', fn (Builder $query) => $query->whereAny(['name', 'email'], 'like', $like)));
+    }
+
+    /**
      * @template TModel of Model
      *
      * @param  Builder<TModel>|Relation<TModel, *, *>  $query

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Concerns\PresentsDomains;
 use App\Concerns\PresentsInvoices;
+use App\Concerns\ReadsListQuery;
 use App\Enums\DomainAction;
 use App\Enums\DomainStatus;
 use App\Enums\OrderStatus;
@@ -31,7 +32,7 @@ use Inertia\Response;
 
 class DomainController extends Controller
 {
-    use PresentsDomains, PresentsInvoices;
+    use PresentsDomains, PresentsInvoices, ReadsListQuery;
 
     /** Ten years is the most that registries sell; the rest is for a renewal before the end. */
     private const MOST_YEARS = 11;
@@ -40,20 +41,16 @@ class DomainController extends Controller
 
     public function index(Request $request): Response
     {
-        $filter = $request->string('filter')->toString();
-        $search = $request->string('search')->trim()->toString();
-        $filters = ['attention', ...array_column(DomainStatus::cases(), 'value')];
+        $list = $this->listQuery($request, ['attention', ...array_column(DomainStatus::cases(), 'value')], ['name', 'expires_at']);
         $registrars = $this->registrars->all();
 
         $domains = Domain::query()->with('user')->withExists(['orders as has_problem' => DomainOrder::withProblem(...)])
-            ->when($filter === 'attention', Domain::needingAttention(...))
-            ->when(DomainStatus::tryFrom($filter), fn (Builder $query, DomainStatus $status) => $query->where('status', $status))
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $like = '%'.addcslashes($search, '%_\\').'%';
-                $query->where(fn (Builder $query) => $query->where('name', 'like', $like)
-                    ->orWhereHas('user', fn (Builder $query) => $query->where('email', 'like', $like)->orWhere('name', 'like', $like)));
-            })
-            ->latest('id')->paginate(30)->withQueryString();
+            ->when($list['filter'] === 'attention', Domain::needingAttention(...))
+            ->when(DomainStatus::tryFrom($list['filter']), fn (Builder $query, DomainStatus $status) => $query->where('status', $status))
+            ->tap(fn (Builder $query) => $this->searchWithCustomer($query, ['name'], $list['search']))
+            ->tap(fn (Builder $query) => $this->sortList($query, $list))
+            ->paginate(30)->withQueryString();
+        $counts = Domain::query()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return Inertia::render('admin/domains/Index', [
             'domains' => $domains->through(fn (Domain $domain) => [
@@ -62,10 +59,12 @@ class DomainController extends Controller
                 'registrar' => ($registrars[$domain->registrar] ?? null)?->name() ?? $domain->registrar,
                 'needs_attention' => $domain->getAttribute('has_problem') && $domain->status !== DomainStatus::Closed,
             ]),
-            'filter' => in_array($filter, $filters, true) ? $filter : '',
-            'filters' => $filters,
-            'search' => $search,
-            'attention_count' => Domain::query()->tap(Domain::needingAttention(...))->count(),
+            'list' => $list,
+            'counts' => [
+                '' => (int) $counts->sum(),
+                'attention' => Domain::query()->tap(Domain::needingAttention(...))->count(),
+                ...array_map(intval(...), $counts->all()),
+            ],
         ]);
     }
 

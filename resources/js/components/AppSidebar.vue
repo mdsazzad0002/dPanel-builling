@@ -1,28 +1,20 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import {
-    CalendarClock,
-    Coins,
-    CreditCard,
     Globe,
-    GlobeLock,
     HardDrive,
     House,
-    KeyRound,
     LayoutGrid,
-    Mail,
     Package,
     ReceiptText,
     Server,
     Settings,
-    Tags,
-    TicketPercent,
+    UserRound,
+    Users,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
-import NavMain from '@/components/NavMain.vue';
 import NavSections from '@/components/NavSections.vue';
-import NavUser from '@/components/NavUser.vue';
 import {
     Sidebar,
     SidebarContent,
@@ -52,40 +44,85 @@ import { index as invoices } from '@/routes/invoices';
 import { index as services } from '@/routes/services';
 import type { NavItem, NavSection } from '@/types';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-    { title: 'Hosting', href: services(), icon: HardDrive },
-    { title: 'Domains', href: domains(), icon: Globe },
-    { title: 'Invoices', href: invoices(), icon: ReceiptText },
-];
-
-const adminNavItems: NavItem[] = [
-    { title: 'All hosting', href: adminServices(), icon: HardDrive },
-    { title: 'All domains', href: adminDomains(), icon: Globe },
-    { title: 'All invoices', href: adminInvoices(), icon: ReceiptText },
-    { title: 'Plans', href: plans(), icon: Package },
-    { title: 'Domain prices', href: tlds(), icon: Tags },
-    { title: 'Coupons', href: coupons(), icon: TicketPercent },
-    { title: 'Servers', href: servers(), icon: Server },
-    { title: 'Login & verification', href: loginSettings(), icon: KeyRound },
-    { title: 'Currencies', href: currencies(), icon: Coins },
-    {
-        title: 'Payment settings',
-        href: billingSettings(),
-        icon: CreditCard,
-    },
-    { title: 'Domain settings', href: domainSettings(), icon: GlobeLock },
-    { title: 'Automation', href: automation(), icon: CalendarClock },
-    { title: 'Emails', href: emails(), icon: Mail },
-    { title: 'System settings', href: systemSettings(), icon: Settings },
-];
+const start: NavItem = {
+    title: 'Dashboard',
+    href: dashboard(),
+    icon: LayoutGrid,
+};
 
 const page = usePage();
-const isAdmin = computed(() => page.props.auth.user?.role === 'admin');
+
+const adminSections = computed<NavSection[]>(() => [
+    {
+        title: 'Customers',
+        icon: Users,
+        items: [
+            {
+                title: 'All hosting',
+                href: adminServices(),
+                count: page.props.staff_todo?.services,
+                countOf: 'need attention',
+            },
+            {
+                title: 'All domains',
+                href: adminDomains(),
+                count: page.props.staff_todo?.domains,
+                countOf: 'need attention',
+            },
+            {
+                title: 'All invoices',
+                href: adminInvoices(),
+                count: page.props.staff_todo?.invoices,
+                countOf: 'with a payment to check',
+            },
+        ],
+    },
+    {
+        title: 'Products',
+        icon: Package,
+        items: [
+            { title: 'Plans', href: plans() },
+            { title: 'Domain prices', href: tlds() },
+            { title: 'Coupons', href: coupons() },
+        ],
+    },
+    {
+        title: 'System',
+        icon: Server,
+        items: [
+            { title: 'Servers', href: servers() },
+            { title: 'Automation', href: automation() },
+            { title: 'Emails', href: emails() },
+        ],
+    },
+    {
+        title: 'Settings',
+        icon: Settings,
+        isClosed: true,
+        items: [
+            { title: 'System settings', href: systemSettings() },
+            { title: 'Login & verification', href: loginSettings() },
+            { title: 'Currencies', href: currencies() },
+            { title: 'Payment settings', href: billingSettings() },
+            { title: 'Domain settings', href: domainSettings() },
+        ],
+    },
+    {
+        title: 'My own',
+        icon: UserRound,
+        isClosed: true,
+        items: [
+            { title: 'My hosting', href: services() },
+            { title: 'My domains', href: domains() },
+            {
+                title: 'My invoices',
+                href: invoices(),
+                count: page.props.unpaid_invoices,
+                countOf: 'unpaid',
+            },
+        ],
+    },
+]);
 
 const customerSections = computed<NavSection[]>(() => [
     {
@@ -112,10 +149,17 @@ const customerSections = computed<NavSection[]>(() => [
                 title: 'My invoices',
                 href: invoices(),
                 count: page.props.unpaid_invoices,
+                countOf: 'unpaid',
             },
         ],
     },
 ]);
+
+const sections = computed(() =>
+    page.props.auth.user?.role === 'admin'
+        ? adminSections.value
+        : customerSections.value,
+);
 </script>
 
 <template>
@@ -133,21 +177,11 @@ const customerSections = computed<NavSection[]>(() => [
         </SidebarHeader>
 
         <SidebarContent>
-            <template v-if="isAdmin">
-                <NavMain :items="mainNavItems" />
-                <NavMain label="Admin" :items="adminNavItems" />
-            </template>
-            <NavSections
-                v-else
-                :home="mainNavItems[0]"
-                :sections="customerSections"
-            />
+            <NavSections :home="start" :sections="sections" />
         </SidebarContent>
 
         <SidebarFooter>
-            <NavUser v-if="isAdmin" />
-            <!-- Customers have their own menu at the top right. -->
-            <SidebarMenu v-else>
+            <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton
                         as-child

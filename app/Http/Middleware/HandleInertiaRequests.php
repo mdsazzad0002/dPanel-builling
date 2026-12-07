@@ -4,7 +4,11 @@ namespace App\Http\Middleware;
 
 use App\Enums\InvoiceStatus;
 use App\Enums\PlanCategory;
+use App\Enums\UserRole;
+use App\Models\Domain;
+use App\Models\Invoice;
 use App\Models\Plan;
+use App\Models\Service;
 use App\Models\Setting;
 use App\Support\Branding;
 use Illuminate\Http\Request;
@@ -56,6 +60,12 @@ class HandleInertiaRequests extends Middleware
             ],
             // The number next to Invoices in the menu.
             'unpaid_invoices' => fn () => (int) $request->user()?->invoices()->where('status', InvoiceStatus::Unpaid)->count(),
+            // The same for the staff: what waits for them.
+            'staff_todo' => fn () => $request->user()?->role === UserRole::Admin ? [
+                'services' => Service::query()->tap(Service::needingAttention(...))->count(),
+                'domains' => Domain::query()->tap(Domain::needingAttention(...))->count(),
+                'invoices' => Invoice::query()->tap(Invoice::toCheck(...))->count(),
+            ] : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

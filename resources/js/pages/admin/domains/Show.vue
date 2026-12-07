@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import DomainStatusBadge from '@/components/DomainStatusBadge.vue';
 import InputError from '@/components/InputError.vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
+import PageTabs from '@/components/PageTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -77,6 +78,12 @@ const props = defineProps<{
 defineOptions({
     layout: { breadcrumbs: [{ title: 'All domains', href: index() }] },
 });
+
+const tabs = [
+    { key: 'overview', label: 'Overview' },
+    { key: 'invoices', label: 'Invoices' },
+    { key: 'history', label: 'History' },
+];
 
 const page = usePage();
 const dialog = ref<'nameservers' | 'close' | 'done' | null>(null);
@@ -178,7 +185,7 @@ const control =
 <template>
     <Head :title="`${domain.name}, ${customer.name}`" />
 
-    <div class="max-w-5xl space-y-6 px-4 py-6">
+    <div class="max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <header class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0 space-y-1">
                 <div class="flex flex-wrap items-center gap-3">
@@ -362,132 +369,158 @@ const control =
             This domain is closed. It is no longer with us.
         </p>
 
-        <div class="grid items-start gap-6 lg:grid-cols-2">
-            <section :class="card">
-                <h2 class="mb-4 font-medium">Details</h2>
-                <dl class="space-y-3 text-sm">
-                    <div
-                        v-for="item in details"
-                        :key="item.label"
-                        class="flex justify-between gap-6"
-                    >
-                        <dt class="shrink-0 text-muted-foreground">
-                            {{ item.label }}
-                        </dt>
-                        <dd class="text-right wrap-anywhere tabular-nums">
-                            {{ item.value }}
-                        </dd>
-                    </div>
-                </dl>
-            </section>
-
-            <section :class="card">
-                <div class="mb-4 flex items-center justify-between gap-4">
-                    <h2 class="font-medium">Nameservers</h2>
-                    <Button
-                        v-if="can.nameservers"
-                        size="sm"
-                        variant="outline"
-                        aria-label="Change nameservers"
-                        @click="dialog = 'nameservers'"
-                        >Change</Button
-                    >
-                </div>
-                <ul v-if="domain.nameservers?.length" class="space-y-2 text-sm">
-                    <li
-                        v-for="name in domain.nameservers"
-                        :key="name"
-                        class="wrap-anywhere"
-                    >
-                        {{ name }}
-                    </li>
-                </ul>
-                <p v-else class="text-sm text-muted-foreground">Not set yet.</p>
-            </section>
-
-            <!-- While an order waits, its owner is already in the box above. -->
-            <section
-                v-if="owner && !waiting.some((order) => order.contact)"
-                :class="card"
-            >
-                <h2 class="mb-4 font-medium">Owner</h2>
-                <dl class="space-y-3 text-sm">
-                    <div
-                        v-for="row in contactRows(owner)"
-                        :key="row.label"
-                        class="flex justify-between gap-6"
-                    >
-                        <dt class="shrink-0 text-muted-foreground">
-                            {{ row.label }}
-                        </dt>
-                        <dd class="text-right wrap-anywhere">
-                            {{ row.value }}
-                        </dd>
-                    </div>
-                </dl>
-            </section>
-
-            <section :class="card">
-                <h2 class="mb-4 font-medium">Invoices</h2>
-                <p
-                    v-if="!invoices.length"
-                    class="text-sm text-muted-foreground"
-                >
-                    No invoices for this domain.
-                </p>
-                <ul v-else class="divide-y text-sm">
-                    <li
-                        v-for="invoice in invoices"
-                        :key="invoice.id"
-                        class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                        <div class="min-w-0">
-                            <Link
-                                :href="showInvoice(invoice.id)"
-                                class="font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:underline"
-                                >{{ invoice.number }}</Link
+        <PageTabs :tabs="tabs" label="About this domain">
+            <template #overview>
+                <div class="grid items-start gap-6 lg:grid-cols-2">
+                    <section :class="card">
+                        <h2 class="mb-4 font-medium">Details</h2>
+                        <dl class="space-y-3 text-sm">
+                            <div
+                                v-for="item in details"
+                                :key="item.label"
+                                class="flex justify-between gap-6"
                             >
-                            <div class="text-xs text-muted-foreground">
-                                {{ formatDate(invoice.created_at) }}
+                                <dt class="shrink-0 text-muted-foreground">
+                                    {{ item.label }}
+                                </dt>
+                                <dd
+                                    class="text-right wrap-anywhere tabular-nums"
+                                >
+                                    {{ item.value }}
+                                </dd>
                             </div>
-                        </div>
-                        <div class="flex items-center gap-3 tabular-nums">
-                            {{ formatMoney(invoice.total, invoice.currency) }}
-                            <InvoiceStatusBadge :invoice="invoice" />
-                        </div>
-                    </li>
-                </ul>
-            </section>
-        </div>
+                        </dl>
+                    </section>
 
-        <section :class="card">
-            <h2 class="mb-4 font-medium">History</h2>
-            <p v-if="!events.length" class="text-sm text-muted-foreground">
-                Nothing has happened yet.
-            </p>
-            <ol v-else class="divide-y text-sm">
-                <li
-                    v-for="event in events"
-                    :key="event.id"
-                    class="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3 first:pt-0 last:pb-0"
-                >
-                    <div class="min-w-0">
-                        <p class="font-medium">
-                            {{ actionLabels[event.action] ?? event.action }}
-                        </p>
-                        <p
-                            v-if="event.note"
-                            class="wrap-anywhere text-muted-foreground"
+                    <section :class="card">
+                        <div
+                            class="mb-4 flex items-center justify-between gap-4"
                         >
-                            {{ event.note }}
+                            <h2 class="font-medium">Nameservers</h2>
+                            <Button
+                                v-if="can.nameservers"
+                                size="sm"
+                                variant="outline"
+                                aria-label="Change nameservers"
+                                @click="dialog = 'nameservers'"
+                                >Change</Button
+                            >
+                        </div>
+                        <ul
+                            v-if="domain.nameservers?.length"
+                            class="space-y-2 text-sm"
+                        >
+                            <li
+                                v-for="name in domain.nameservers"
+                                :key="name"
+                                class="wrap-anywhere"
+                            >
+                                {{ name }}
+                            </li>
+                        </ul>
+                        <p v-else class="text-sm text-muted-foreground">
+                            Not set yet.
                         </p>
-                    </div>
-                    <p class="text-xs text-muted-foreground sm:text-right">
-                        {{ event.by }}, {{ formatDateTime(event.created_at) }}
+                    </section>
+
+                    <!-- While an order waits, its owner is already in the box above. -->
+                    <section
+                        v-if="owner && !waiting.some((order) => order.contact)"
+                        :class="card"
+                    >
+                        <h2 class="mb-4 font-medium">Owner</h2>
+                        <dl class="space-y-3 text-sm">
+                            <div
+                                v-for="row in contactRows(owner)"
+                                :key="row.label"
+                                class="flex justify-between gap-6"
+                            >
+                                <dt class="shrink-0 text-muted-foreground">
+                                    {{ row.label }}
+                                </dt>
+                                <dd class="text-right wrap-anywhere">
+                                    {{ row.value }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                </div>
+            </template>
+            <template #invoices>
+                <section :class="card">
+                    <h2 class="mb-4 font-medium">Invoices</h2>
+                    <p
+                        v-if="!invoices.length"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No invoices for this domain.
                     </p>
-                </li>
-            </ol>
-        </section>
+                    <ul v-else class="divide-y text-sm">
+                        <li
+                            v-for="invoice in invoices"
+                            :key="invoice.id"
+                            class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                        >
+                            <div class="min-w-0">
+                                <Link
+                                    :href="showInvoice(invoice.id)"
+                                    class="font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:underline"
+                                    >{{ invoice.number }}</Link
+                                >
+                                <div class="text-xs text-muted-foreground">
+                                    {{ formatDate(invoice.created_at) }}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3 tabular-nums">
+                                {{
+                                    formatMoney(invoice.total, invoice.currency)
+                                }}
+                                <InvoiceStatusBadge :invoice="invoice" />
+                            </div>
+                        </li>
+                    </ul>
+                </section>
+            </template>
+            <template #history>
+                <section :class="card">
+                    <h2 class="mb-4 font-medium">History</h2>
+                    <p
+                        v-if="!events.length"
+                        class="text-sm text-muted-foreground"
+                    >
+                        Nothing has happened yet.
+                    </p>
+                    <ol v-else class="divide-y text-sm">
+                        <li
+                            v-for="event in events"
+                            :key="event.id"
+                            class="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3 first:pt-0 last:pb-0"
+                        >
+                            <div class="min-w-0">
+                                <p class="font-medium">
+                                    {{
+                                        actionLabels[event.action] ??
+                                        event.action
+                                    }}
+                                </p>
+                                <p
+                                    v-if="event.note"
+                                    class="wrap-anywhere text-muted-foreground"
+                                >
+                                    {{ event.note }}
+                                </p>
+                            </div>
+                            <p
+                                class="text-xs text-muted-foreground sm:text-right"
+                            >
+                                {{ event.by }},
+                                {{ formatDateTime(event.created_at) }}
+                            </p>
+                        </li>
+                    </ol>
+                </section>
+            </template>
+        </PageTabs>
     </div>
 
     <Dialog :open="dialog === 'done'" @update:open="onOpenChange">

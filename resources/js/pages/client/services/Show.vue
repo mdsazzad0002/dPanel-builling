@@ -17,9 +17,9 @@ import {
     ReceiptText,
     Server,
 } from '@lucide/vue';
-import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
+import PageTabs from '@/components/PageTabs.vue';
 import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
 import VpsPanel from '@/components/VpsPanel.vue';
 import { Button } from '@/components/ui/button';
@@ -176,17 +176,6 @@ const tabs = computed(() =>
         },
     ].filter((tab) => tab.isShown),
 );
-// ?tab=upgrade, from the menu in the list.
-const wanted = ref(
-    new URLSearchParams(page.url.split('?')[1] ?? '').get('tab') ?? '',
-);
-const tab = computed({
-    get: () =>
-        tabs.value.some((item) => item.key === wanted.value)
-            ? wanted.value
-            : 'overview',
-    set: (value: string) => (wanted.value = value),
-});
 </script>
 
 <template>
@@ -367,21 +356,8 @@ const tab = computed({
             </Button>
         </section>
 
-        <TabsRoot v-model="tab">
-            <TabsList
-                v-if="tabs.length > 1"
-                class="mb-6 flex gap-1 overflow-x-auto border-b"
-                aria-label="About this hosting"
-            >
-                <TabsTrigger
-                    v-for="item in tabs"
-                    :key="item.key"
-                    :value="item.key"
-                    class="-mb-px border-b-2 border-transparent px-4 py-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset data-[state=active]:border-primary data-[state=active]:text-foreground"
-                    >{{ item.label }}</TabsTrigger
-                >
-            </TabsList>
-            <TabsContent value="overview" class="space-y-6 outline-none">
+        <PageTabs :tabs="tabs" label="About this hosting">
+            <template #overview>
                 <VpsPanel
                     v-if="
                         vps && ['active', 'suspended'].includes(service.status)
@@ -423,8 +399,8 @@ const tab = computed({
                         </div>
                     </dl>
                 </section>
-            </TabsContent>
-            <TabsContent value="upgrade" class="outline-none">
+            </template>
+            <template #upgrade>
                 <section>
                     <h2 class="font-medium">Need more room?</h2>
                     <p class="mt-1 mb-4 text-sm text-muted-foreground">
@@ -562,8 +538,8 @@ const tab = computed({
                         paid.
                     </p>
                 </section>
-            </TabsContent>
-            <TabsContent value="invoices" class="outline-none">
+            </template>
+            <template #invoices>
                 <section>
                     <ul
                         class="divide-y overflow-hidden rounded-2xl border bg-card text-sm text-card-foreground shadow-sm"
@@ -594,7 +570,7 @@ const tab = computed({
                         </li>
                     </ul>
                 </section>
-            </TabsContent>
-        </TabsRoot>
+            </template>
+        </PageTabs>
     </div>
 </template>

@@ -2,9 +2,7 @@
 import { Form, Head, Link, usePage } from '@inertiajs/vue3';
 import {
     ArrowRight,
-    Ban,
     ChevronRight,
-    Clock,
     ClockAlert,
     Globe,
     Pencil,
@@ -12,10 +10,14 @@ import {
     Search,
     ShoppingCart,
     Server,
-    Wallet,
-    Wrench,
 } from '@lucide/vue';
 import { computed } from 'vue';
+import StaffOverview from '@/components/admin/StaffOverview.vue';
+import type {
+    StaffCounts,
+    StaffLatest,
+} from '@/components/admin/StaffOverview.vue';
+import DashboardTile from '@/components/DashboardTile.vue';
 import DomainStatusBadge from '@/components/DomainStatusBadge.vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
 import ServiceActions from '@/components/ServiceActions.vue';
@@ -29,10 +31,6 @@ import {
     formatMoney,
 } from '@/lib/format';
 import { dashboard, home } from '@/routes';
-import { index as adminDomains } from '@/routes/admin/domains';
-import { index as adminInvoices } from '@/routes/admin/invoices';
-import { index as adminServers } from '@/routes/admin/servers';
-import { index as adminServices } from '@/routes/admin/services';
 import {
     index as allDomains,
     search as findDomain,
@@ -54,14 +52,8 @@ const props = defineProps<{
     services: CustomerServiceRow[];
     domains: DomainRow[];
     /** Only for admins. */
-    staff: {
-        review: number;
-        attention: number;
-        terminate: number;
-        domains: number;
-        overdue: number;
-        servers: number;
-    } | null;
+    staff: StaffCounts | null;
+    latest: StaffLatest | null;
 }>();
 
 defineOptions({
@@ -82,6 +74,12 @@ const greeting =
     hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
 const summary = computed(() => {
+    if (props.staff && !props.unpaid_count) {
+        return Object.values(props.staff).some(Boolean)
+            ? 'This is waiting for you.'
+            : 'Nothing is waiting for you.';
+    }
+
     if (props.unpaid_count) {
         return props.unpaid_count === 1
             ? 'You have 1 unpaid invoice.'
@@ -113,16 +111,14 @@ const tiles = computed(() => [
         count: props.counts.services,
         icon: Server,
         href: allServices(),
-        tone: 'bg-sky-600',
-        text: 'text-sky-700 dark:text-sky-300',
+        tone: 'sky' as const,
     },
     {
         label: 'Domains',
         count: props.counts.domains,
         icon: Globe,
         href: allDomains(),
-        tone: 'bg-emerald-600',
-        text: 'text-emerald-700 dark:text-emerald-300',
+        tone: 'emerald' as const,
     },
     {
         label: 'Unpaid invoices',
@@ -131,16 +127,14 @@ const tiles = computed(() => [
         href: allInvoices({
             query: { filter: props.unpaid_count ? 'unpaid' : undefined },
         }),
-        tone: 'bg-red-600',
-        text: 'text-red-700 dark:text-red-300',
+        tone: 'red' as const,
     },
     {
         label: 'Domains ending soon',
         count: props.counts.ending,
         icon: ClockAlert,
         href: allDomains({ query: { sort: 'expires_at' } }),
-        tone: 'bg-amber-500',
-        text: 'text-amber-800 dark:text-amber-300',
+        tone: 'amber' as const,
     },
 ]);
 
@@ -155,114 +149,28 @@ const address = computed(() =>
         props.profile?.phone,
     ].filter(Boolean),
 );
-
-const staffTiles = computed(() =>
-    props.staff
-        ? [
-              {
-                  label: 'Payments to check',
-                  count: props.staff.review,
-                  icon: Wallet,
-                  href: adminInvoices({ query: { filter: 'review' } }),
-              },
-              {
-                  label: 'Hosting that needs attention',
-                  count: props.staff.attention,
-                  icon: Wrench,
-                  href: adminServices({ query: { filter: 'attention' } }),
-              },
-              {
-                  label: 'Hosting to terminate',
-                  count: props.staff.terminate,
-                  icon: Ban,
-                  href: adminServices({ query: { filter: 'terminate' } }),
-              },
-              {
-                  label: 'Domains to do',
-                  count: props.staff.domains,
-                  icon: Globe,
-                  href: adminDomains({ query: { filter: 'attention' } }),
-              },
-              {
-                  label: 'Overdue invoices',
-                  count: props.staff.overdue,
-                  icon: Clock,
-                  href: adminInvoices({ query: { filter: 'overdue' } }),
-              },
-              {
-                  label: 'Servers with a problem',
-                  count: props.staff.servers,
-                  icon: Server,
-                  href: adminServers(),
-              },
-          ]
-        : [],
-);
 </script>
 
 <template>
     <Head title="Dashboard" />
 
-    <div
-        class="mx-auto w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8"
-        :class="staff ? 'max-w-5xl' : 'max-w-7xl'"
-    >
-        <header
-            v-if="staff"
-            class="relative isolate overflow-hidden rounded-3xl border bg-card px-6 py-8 shadow-sm sm:px-8 sm:py-10"
-        >
-            <div class="bg-glow absolute inset-0 -z-10" aria-hidden="true" />
-            <div class="bg-grid absolute inset-0 -z-10" aria-hidden="true" />
-            <p class="text-sm font-medium text-muted-foreground">
-                {{ greeting }}
-            </p>
-            <h1
-                class="mt-1 text-3xl font-extrabold tracking-tight break-words sm:text-4xl"
-            >
-                {{ page.props.auth.user.name }}
+    <div class="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        <header>
+            <h1 class="text-2xl font-bold tracking-tight break-words">
+                {{ greeting }}, {{ page.props.auth.user.name }}
             </h1>
-            <p class="mt-2 text-muted-foreground">{{ summary }}</p>
+            <p class="mt-1 text-muted-foreground">{{ summary }}</p>
         </header>
 
-        <template v-else>
-            <header>
-                <h1 class="text-2xl font-bold tracking-tight break-words">
-                    {{ greeting }}, {{ page.props.auth.user.name }}
-                </h1>
-                <p class="mt-1 text-muted-foreground">{{ summary }}</p>
-            </header>
-
-            <ul class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                <li v-for="tile in tiles" :key="tile.label">
-                    <Link
-                        :href="tile.href"
-                        class="group relative flex h-full items-start justify-between gap-2 overflow-hidden rounded-2xl border bg-card p-4 pb-5 shadow-sm transition duration-200 outline-none hover:-translate-y-0.5 hover:shadow-md focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:p-5 sm:pb-6"
-                    >
-                        <span>
-                            <span
-                                class="block text-3xl font-bold tracking-tight tabular-nums sm:text-4xl"
-                                >{{ tile.count }}</span
-                            >
-                            <span
-                                class="mt-1 block text-sm text-muted-foreground"
-                                >{{ tile.label }}</span
-                            >
-                        </span>
-                        <component
-                            :is="tile.icon"
-                            class="size-7 shrink-0 opacity-70 transition group-hover:scale-110 group-hover:opacity-100 sm:size-8"
-                            :class="tile.text"
-                            aria-hidden="true"
-                        />
-                        <span
-                            class="absolute inset-x-0 bottom-0 h-1"
-                            :class="tile.tone"
-                            aria-hidden="true"
-                        />
-                    </Link>
-                </li>
-            </ul>
-        </template>
+        <ul
+            v-if="!staff"
+            class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+        >
+            <li v-for="tile in tiles" :key="tile.label">
+                <DashboardTile v-bind="tile" />
+            </li>
+        </ul>
+        <StaffOverview v-if="staff && latest" :staff="staff" :latest="latest" />
 
         <p
             v-if="page.props.errors.service"
@@ -271,50 +179,6 @@ const staffTiles = computed(() =>
         >
             {{ page.props.errors.service }}
         </p>
-
-        <section v-if="staff" aria-labelledby="staff-title">
-            <h2
-                id="staff-title"
-                class="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-            >
-                For the staff
-            </h2>
-            <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-                <li v-for="tile in staffTiles" :key="tile.label">
-                    <Link
-                        :href="tile.href"
-                        class="flex h-full flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm transition duration-200 outline-none hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    >
-                        <span class="flex items-center justify-between">
-                            <span
-                                class="flex size-9 items-center justify-center rounded-xl"
-                                :class="
-                                    tile.count
-                                        ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                                        : 'bg-primary/10 text-primary'
-                                "
-                            >
-                                <component
-                                    :is="tile.icon"
-                                    class="size-4.5"
-                                    aria-hidden="true"
-                                />
-                            </span>
-                            <span
-                                class="text-3xl font-bold tracking-tight tabular-nums"
-                                :class="{
-                                    'text-muted-foreground': !tile.count,
-                                }"
-                                >{{ tile.count }}</span
-                            >
-                        </span>
-                        <span class="text-sm text-muted-foreground">{{
-                            tile.label
-                        }}</span>
-                    </Link>
-                </li>
-            </ul>
-        </section>
 
         <div
             :class="

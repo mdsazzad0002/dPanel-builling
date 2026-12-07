@@ -4,6 +4,7 @@ import { Plus } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { openRow } from '@/composables/useListQuery';
 import { cycleLabels, formatMoney } from '@/lib/format';
 import { create, edit, index } from '@/routes/admin/plans';
 
@@ -52,7 +53,7 @@ defineOptions({
             class="overflow-x-auto rounded-2xl border bg-card shadow-sm"
         >
             <table class="w-full text-left text-sm">
-                <thead class="border-b bg-muted/50 text-muted-foreground">
+                <thead class="border-b bg-muted/30 text-muted-foreground">
                     <tr>
                         <th class="p-3 font-medium">Plan</th>
                         <th class="p-3 font-medium">Store</th>
@@ -64,7 +65,8 @@ defineOptions({
                     <tr
                         v-for="plan in plans"
                         :key="plan.id"
-                        class="border-b align-top last:border-0"
+                        class="cursor-pointer border-b align-top transition-colors last:border-0 hover:bg-muted/50"
+                        @click="openRow($event, edit.url(plan.id))"
                     >
                         <td class="p-3">
                             <Link

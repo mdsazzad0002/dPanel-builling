@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
 import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
+import PageTabs from '@/components/PageTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -82,6 +83,12 @@ defineOptions({
     layout: { breadcrumbs: [{ title: 'All hosting', href: index() }] },
 });
 
+const tabs = [
+    { key: 'overview', label: 'Overview' },
+    { key: 'invoices', label: 'Invoices' },
+    { key: 'history', label: 'History' },
+];
+
 const page = usePage();
 const dialog = ref<'plan' | 'suspend' | 'terminate' | null>(null);
 const close = () => (dialog.value = null);
@@ -124,7 +131,7 @@ const textLink =
 <template>
     <Head :title="`${service.plan_name}, ${customer.name}`" />
 
-    <div class="max-w-5xl space-y-6 px-4 py-6">
+    <div class="max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <header class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0 space-y-1">
                 <div class="flex flex-wrap items-center gap-3">
@@ -234,122 +241,154 @@ const textLink =
             <template v-else>It cannot be restored.</template>
         </p>
 
-        <div class="grid items-start gap-6 lg:grid-cols-2">
-            <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
-                <h2 class="mb-4 font-medium">Details</h2>
-                <dl class="space-y-3 text-sm">
-                    <template v-if="vps">
-                        <div
-                            v-for="item in [
-                                [
-                                    'VM',
-                                    vps.vm_id
-                                        ? `${vps.vm_id} on ${vps.node}`
-                                        : 'None',
-                                ],
-                                ['IP address', vps.ip_address ?? 'None'],
-                                ['Host name', vps.hostname ?? '–'],
-                                ['Operating system', vps.os ?? '–'],
-                            ]"
-                            :key="item[0]"
-                            class="flex justify-between gap-6"
-                        >
-                            <dt class="shrink-0 text-muted-foreground">
-                                {{ item[0] }}
-                            </dt>
-                            <dd class="text-right font-mono wrap-anywhere">
-                                {{ item[1] }}
-                            </dd>
-                        </div>
-                    </template>
-                    <div class="flex justify-between gap-6">
-                        <dt class="shrink-0 text-muted-foreground">Server</dt>
-                        <dd class="text-right wrap-anywhere">
-                            <Link
-                                v-if="server"
-                                :href="showServer(server.id)"
-                                :class="textLink"
-                                >{{ server.name }}</Link
-                            >
-                            <template v-else>Removed</template>
-                        </dd>
-                    </div>
-                    <div
-                        v-for="item in details"
-                        :key="item.label"
-                        class="flex justify-between gap-6"
+        <PageTabs :tabs="tabs" label="About this hosting">
+            <template #overview>
+                <div class="grid items-start gap-6 lg:grid-cols-2">
+                    <section
+                        class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
                     >
-                        <dt class="shrink-0 text-muted-foreground">
-                            {{ item.label }}
-                        </dt>
-                        <dd class="text-right wrap-anywhere tabular-nums">
-                            {{ item.value }}
-                        </dd>
-                    </div>
-                </dl>
-            </section>
-
-            <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
-                <h2 class="mb-4 font-medium">Invoices</h2>
-                <p
-                    v-if="!invoices.length"
-                    class="text-sm text-muted-foreground"
-                >
-                    No invoices for this service.
-                </p>
-                <ul v-else class="divide-y text-sm">
-                    <li
-                        v-for="invoice in invoices"
-                        :key="invoice.id"
-                        class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                        <div class="min-w-0">
-                            <Link
-                                :href="showInvoice(invoice.id)"
-                                :class="[textLink, 'wrap-anywhere']"
-                                >{{ invoice.number }}</Link
-                            >
-                            <div class="text-xs text-muted-foreground">
-                                {{ formatDate(invoice.created_at) }}
+                        <h2 class="mb-4 font-medium">Details</h2>
+                        <dl class="space-y-3 text-sm">
+                            <template v-if="vps">
+                                <div
+                                    v-for="item in [
+                                        [
+                                            'VM',
+                                            vps.vm_id
+                                                ? `${vps.vm_id} on ${vps.node}`
+                                                : 'None',
+                                        ],
+                                        [
+                                            'IP address',
+                                            vps.ip_address ?? 'None',
+                                        ],
+                                        ['Host name', vps.hostname ?? '–'],
+                                        ['Operating system', vps.os ?? '–'],
+                                    ]"
+                                    :key="item[0]"
+                                    class="flex justify-between gap-6"
+                                >
+                                    <dt class="shrink-0 text-muted-foreground">
+                                        {{ item[0] }}
+                                    </dt>
+                                    <dd
+                                        class="text-right font-mono wrap-anywhere"
+                                    >
+                                        {{ item[1] }}
+                                    </dd>
+                                </div>
+                            </template>
+                            <div class="flex justify-between gap-6">
+                                <dt class="shrink-0 text-muted-foreground">
+                                    Server
+                                </dt>
+                                <dd class="text-right wrap-anywhere">
+                                    <Link
+                                        v-if="server"
+                                        :href="showServer(server.id)"
+                                        :class="textLink"
+                                        >{{ server.name }}</Link
+                                    >
+                                    <template v-else>Removed</template>
+                                </dd>
                             </div>
-                        </div>
-                        <div class="flex items-center gap-3 tabular-nums">
-                            {{ formatMoney(invoice.total, invoice.currency) }}
-                            <InvoiceStatusBadge :invoice="invoice" />
-                        </div>
-                    </li>
-                </ul>
-            </section>
-        </div>
-
-        <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
-            <h2 class="mb-4 font-medium">History</h2>
-            <p v-if="!events.length" class="text-sm text-muted-foreground">
-                Nothing has happened yet.
-            </p>
-            <ol v-else class="divide-y text-sm">
-                <li
-                    v-for="event in events"
-                    :key="event.id"
-                    class="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3 first:pt-0 last:pb-0"
+                            <div
+                                v-for="item in details"
+                                :key="item.label"
+                                class="flex justify-between gap-6"
+                            >
+                                <dt class="shrink-0 text-muted-foreground">
+                                    {{ item.label }}
+                                </dt>
+                                <dd
+                                    class="text-right wrap-anywhere tabular-nums"
+                                >
+                                    {{ item.value }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                </div>
+            </template>
+            <template #invoices>
+                <section
+                    class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
                 >
-                    <div class="min-w-0">
-                        <p class="font-medium">
-                            {{ actionLabels[event.action] ?? event.action }}
-                        </p>
-                        <p
-                            v-if="event.note"
-                            class="wrap-anywhere text-muted-foreground"
-                        >
-                            {{ event.note }}
-                        </p>
-                    </div>
-                    <p class="text-xs text-muted-foreground sm:text-right">
-                        {{ event.by }}, {{ formatDateTime(event.created_at) }}
+                    <h2 class="mb-4 font-medium">Invoices</h2>
+                    <p
+                        v-if="!invoices.length"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No invoices for this service.
                     </p>
-                </li>
-            </ol>
-        </section>
+                    <ul v-else class="divide-y text-sm">
+                        <li
+                            v-for="invoice in invoices"
+                            :key="invoice.id"
+                            class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                        >
+                            <div class="min-w-0">
+                                <Link
+                                    :href="showInvoice(invoice.id)"
+                                    :class="[textLink, 'wrap-anywhere']"
+                                    >{{ invoice.number }}</Link
+                                >
+                                <div class="text-xs text-muted-foreground">
+                                    {{ formatDate(invoice.created_at) }}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3 tabular-nums">
+                                {{
+                                    formatMoney(invoice.total, invoice.currency)
+                                }}
+                                <InvoiceStatusBadge :invoice="invoice" />
+                            </div>
+                        </li>
+                    </ul>
+                </section>
+            </template>
+            <template #history>
+                <section
+                    class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
+                >
+                    <h2 class="mb-4 font-medium">History</h2>
+                    <p
+                        v-if="!events.length"
+                        class="text-sm text-muted-foreground"
+                    >
+                        Nothing has happened yet.
+                    </p>
+                    <ol v-else class="divide-y text-sm">
+                        <li
+                            v-for="event in events"
+                            :key="event.id"
+                            class="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3 first:pt-0 last:pb-0"
+                        >
+                            <div class="min-w-0">
+                                <p class="font-medium">
+                                    {{
+                                        actionLabels[event.action] ??
+                                        event.action
+                                    }}
+                                </p>
+                                <p
+                                    v-if="event.note"
+                                    class="wrap-anywhere text-muted-foreground"
+                                >
+                                    {{ event.note }}
+                                </p>
+                            </div>
+                            <p
+                                class="text-xs text-muted-foreground sm:text-right"
+                            >
+                                {{ event.by }},
+                                {{ formatDateTime(event.created_at) }}
+                            </p>
+                        </li>
+                    </ol>
+                </section>
+            </template>
+        </PageTabs>
     </div>
 
     <Dialog :open="dialog === 'plan'" @update:open="onOpenChange">

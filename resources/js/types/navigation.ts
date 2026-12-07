@@ -9,7 +9,10 @@ export type BreadcrumbItem = {
 export type NavSection = {
     title: string;
     icon: LucideIcon;
-    items: (NavItem & { count?: number })[];
+    /** Not needed every day. */
+    isClosed?: boolean;
+    /** `countOf` says what the number is, for people who do not see it. */
+    items: (NavItem & { count?: number; countOf?: string })[];
 };
 
 export type NavItem = {

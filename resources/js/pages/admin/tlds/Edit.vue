@@ -63,7 +63,7 @@ const control =
 <template>
     <Head :title="title" />
 
-    <div class="max-w-3xl px-4 py-6">
+    <div class="max-w-3xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <Heading
             :title="title"
             description="Where it is registered, and what one year costs"

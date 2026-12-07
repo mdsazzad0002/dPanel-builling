@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { LogOut, Settings, ShieldCheck, UserRound } from '@lucide/vue';
+import { LogOut, ShieldCheck, UserRound } from '@lucide/vue';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -31,7 +31,7 @@ defineProps<Props>();
         </div>
     </DropdownMenuLabel>
     <DropdownMenuSeparator />
-    <DropdownMenuGroup v-if="user.role !== 'admin'">
+    <DropdownMenuGroup>
         <DropdownMenuItem as-child>
             <Link class="block w-full cursor-pointer" :href="edit()">
                 <UserRound class="mr-2 h-4 w-4" />
@@ -42,14 +42,6 @@ defineProps<Props>();
             <Link class="block w-full cursor-pointer" :href="security()">
                 <ShieldCheck class="mr-2 h-4 w-4" />
                 Password and security
-            </Link>
-        </DropdownMenuItem>
-    </DropdownMenuGroup>
-    <DropdownMenuGroup v-else>
-        <DropdownMenuItem :as-child="true">
-            <Link class="block w-full cursor-pointer" :href="edit()" prefetch>
-                <Settings class="mr-2 h-4 w-4" />
-                Settings
             </Link>
         </DropdownMenuItem>
     </DropdownMenuGroup>

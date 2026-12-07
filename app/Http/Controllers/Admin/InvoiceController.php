@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Concerns\PresentsInvoices;
+use App\Concerns\ReadsListQuery;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
@@ -26,33 +27,32 @@ use Inertia\Response;
 
 class InvoiceController extends Controller
 {
-    use PresentsInvoices;
+    use PresentsInvoices, ReadsListQuery;
 
     private const FILTERS = ['review', 'unpaid', 'overdue', 'paid', 'cancelled'];
 
     public function index(Request $request): Response
     {
-        $filter = $request->string('filter')->toString();
-        $search = $request->string('search')->trim()->toString();
-        $inReview = fn (Builder $query) => $query->where('status', PaymentStatus::Review);
-
-        $invoices = Invoice::query()->with('user')
-            ->when($filter === 'review', fn (Builder $query) => $query->whereHas('payments', $inReview))
+        $list = $this->listQuery($request, self::FILTERS, ['created_at', 'due_at']);
+        $filtered = fn (string $filter) => Invoice::query()
+            ->when($filter === 'review', Invoice::toCheck(...))
             ->when($filter === 'overdue', fn (Builder $query) => $query->where('status', InvoiceStatus::Unpaid)->where('due_at', '<', now()))
-            ->when(InvoiceStatus::tryFrom($filter), fn (Builder $query, InvoiceStatus $status) => $query->where('status', $status))
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $like = '%'.addcslashes($search, '%_\\').'%';
-                $query->where(fn (Builder $query) => $query->where('number', 'like', $like)
-                    ->orWhereHas('user', fn (Builder $query) => $query->where('email', 'like', $like)->orWhere('name', 'like', $like)));
-            })
-            ->latest('id')->paginate(30)->withQueryString();
+            ->when(InvoiceStatus::tryFrom($filter), fn (Builder $query, InvoiceStatus $status) => $query->where('status', $status));
+
+        $invoices = $filtered($list['filter'])->with('user')
+            ->withExists(['payments as in_review' => fn (Builder $query) => $query->where('status', PaymentStatus::Review)])
+            ->tap(fn (Builder $query) => $this->searchWithCustomer($query, ['number'], $list['search']))
+            ->tap(fn (Builder $query) => $this->sortList($query, $list))
+            ->paginate(30)->withQueryString();
 
         return Inertia::render('admin/invoices/Index', [
-            'invoices' => $invoices->through(fn (Invoice $invoice) => [...$this->invoiceRow($invoice), 'customer' => $invoice->user->only(['name', 'email'])]),
-            'filter' => in_array($filter, self::FILTERS, true) ? $filter : '',
-            'filters' => self::FILTERS,
-            'search' => $search,
-            'review_count' => Invoice::query()->whereHas('payments', $inReview)->count(),
+            'invoices' => $invoices->through(fn (Invoice $invoice) => [
+                ...$this->invoiceRow($invoice),
+                'customer' => $invoice->user->only(['name', 'email']),
+                'in_review' => (bool) $invoice->getAttribute('in_review'),
+            ]),
+            'list' => $list,
+            'counts' => collect(['', ...self::FILTERS])->mapWithKeys(fn (string $filter) => [$filter => $filtered($filter)->count()]),
         ]);
     }
 

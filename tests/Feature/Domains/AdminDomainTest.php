@@ -50,7 +50,7 @@ class AdminDomainTest extends DomainTestCase
         $this->actingAs($this->admin);
 
         $this->get(route('admin.domains.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('admin/domains/Index')->has('domains.data', 4)->where('attention_count', 1));
+            ->component('admin/domains/Index')->has('domains.data', 4)->where('counts.attention', 1)->where('counts.closed', 1));
         $this->get(route('admin.domains.index', ['filter' => 'attention']))->assertInertia(fn (Assert $page) => $page
             ->has('domains.data', 1)->where('domains.data.0.name', 'broken.com')->where('domains.data.0.needs_attention', true));
         $this->get(route('admin.domains.index', ['filter' => 'closed']))->assertInertia(fn (Assert $page) => $page
@@ -59,7 +59,7 @@ class AdminDomainTest extends DomainTestCase
             ->has('domains.data', 1)->where('domains.data.0.customer.email', 'rahim@shop.test'));
         $this->get(route('admin.domains.index', ['search' => '%']))->assertInertia(fn (Assert $page) => $page->has('domains.data', 0));
         $this->get(route('admin.domains.index', ['filter' => 'nonsense']))->assertInertia(fn (Assert $page) => $page
-            ->where('filter', '')->has('domains.data', 4));
+            ->where('list.filter', '')->has('domains.data', 4));
     }
 
     public function test_the_page_shows_waiting_orders_but_not_the_auth_code(): void

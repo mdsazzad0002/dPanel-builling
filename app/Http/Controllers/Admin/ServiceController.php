@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Concerns\PresentsInvoices;
 use App\Concerns\PresentsServices;
+use App\Concerns\ReadsListQuery;
 use App\Enums\ServiceStatus;
 use App\Http\Controllers\Controller;
 use App\Jobs\FulfilOrderItem;
@@ -26,26 +27,23 @@ use Inertia\Response;
 
 class ServiceController extends Controller
 {
-    use PresentsInvoices, PresentsServices;
+    use PresentsInvoices, PresentsServices, ReadsListQuery;
 
     public function __construct(private readonly ServiceManager $services) {}
 
     public function index(Request $request): Response
     {
-        $filter = $request->string('filter')->toString();
-        $search = $request->string('search')->trim()->toString();
-        $filters = ['attention', 'terminate', ...array_column(ServiceStatus::cases(), 'value')];
+        $statuses = array_column(ServiceStatus::cases(), 'value');
+        $list = $this->listQuery($request, ['attention', 'terminate', ...$statuses], ['plan_name', 'next_due_at']);
 
         $services = Service::query()->with(['user', 'server'])->withExists(['orderItems as has_problem' => OrderItem::withProblem(...)])
-            ->when($filter === 'attention', Service::needingAttention(...))
-            ->when($filter === 'terminate', Service::toTerminate(...))
-            ->when(ServiceStatus::tryFrom($filter), fn (Builder $query, ServiceStatus $status) => $query->where('status', $status))
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $like = '%'.addcslashes($search, '%_\\').'%';
-                $query->where(fn (Builder $query) => $query->where('plan_name', 'like', $like)
-                    ->orWhereHas('user', fn (Builder $query) => $query->where('email', 'like', $like)->orWhere('name', 'like', $like)));
-            })
-            ->latest('id')->paginate(30)->withQueryString();
+            ->when($list['filter'] === 'attention', Service::needingAttention(...))
+            ->when($list['filter'] === 'terminate', Service::toTerminate(...))
+            ->when(ServiceStatus::tryFrom($list['filter']), fn (Builder $query, ServiceStatus $status) => $query->where('status', $status))
+            ->tap(fn (Builder $query) => $this->searchWithCustomer($query, ['plan_name', 'hostname'], $list['search']))
+            ->tap(fn (Builder $query) => $this->sortList($query, $list))
+            ->paginate(30)->withQueryString();
+        $counts = Service::query()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return Inertia::render('admin/services/Index', [
             'services' => $services->through(fn (Service $service) => [
@@ -54,11 +52,13 @@ class ServiceController extends Controller
                 'server' => $service->server?->name,
                 'needs_attention' => $service->getAttribute('has_problem') && $service->status !== ServiceStatus::Terminated,
             ]),
-            'filter' => in_array($filter, $filters, true) ? $filter : '',
-            'filters' => $filters,
-            'search' => $search,
-            'attention_count' => Service::query()->tap(Service::needingAttention(...))->count(),
-            'terminate_count' => Service::query()->tap(Service::toTerminate(...))->count(),
+            'list' => $list,
+            'counts' => [
+                '' => (int) $counts->sum(),
+                'attention' => Service::query()->tap(Service::needingAttention(...))->count(),
+                'terminate' => Service::query()->tap(Service::toTerminate(...))->count(),
+                ...array_map(intval(...), $counts->all()),
+            ],
         ]);
     }
 

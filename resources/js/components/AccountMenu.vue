@@ -24,7 +24,7 @@ const { getInitials } = useInitials();
                 variant="ghost"
                 class="h-10 shrink-0 gap-2 px-1.5"
                 :aria-label="`Your account, ${user.name}`"
-                data-test="customer-menu-button"
+                data-test="account-menu-button"
             >
                 <Avatar class="size-8">
                     <AvatarImage v-if="user.avatar" :src="user.avatar" alt="" />
