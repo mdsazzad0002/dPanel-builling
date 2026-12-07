@@ -84,9 +84,12 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /** Without what went back. */
     public function paidAmount(): int
     {
-        return (int) $this->payments()->where('status', PaymentStatus::Completed)->sum('amount');
+        $sums = $this->payments()->where('status', PaymentStatus::Completed)->toBase()->selectRaw('sum(amount) as amount, sum(refunded) as refunded')->first();
+
+        return (int) $sums?->amount - (int) $sums?->refunded;
     }
 
     /** What is still to be paid. */

@@ -6,6 +6,7 @@ use App\Enums\Currency;
 use App\Enums\InvoiceStatus;
 use App\Models\GatewaySetting;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Support\Money;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -14,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
 /** PayPal Orders v2. https://developer.paypal.com/docs/api/orders/v2/ */
-class PayPalGateway implements OnlineGateway
+class PayPalGateway implements RefundingGateway
 {
     public function key(): string
     {
@@ -53,7 +54,7 @@ class PayPalGateway implements OnlineGateway
                 'purchase_units' => [[
                     'custom_id' => $payment->reference,
                     'description' => 'Invoice '.$payment->invoice->number,
-                    'amount' => ['currency_code' => $payment->currency->value, 'value' => $this->amount($payment)],
+                    'amount' => ['currency_code' => $payment->currency->value, 'value' => $this->decimal($payment->amount, $payment->currency)],
                 ]],
                 'payment_source' => ['paypal' => ['experience_context' => [
                     'shipping_preference' => 'NO_SHIPPING',
@@ -126,6 +127,41 @@ class PayPalGateway implements OnlineGateway
         };
     }
 
+    public function canRefund(Payment $payment): bool
+    {
+        return $payment->transaction_id !== null;
+    }
+
+    /** https://developer.paypal.com/docs/api/payments/v2/#captures_refund */
+    public function refund(Payment $payment, Refund $refund, GatewaySetting $setting): RefundResult
+    {
+        try {
+            $api = $this->api($setting);
+        } catch (GatewayException $e) {
+            // Logging in failed, so nothing was asked yet.
+            return RefundResult::refused($e->getMessage());
+        }
+        $response = $this->send(fn () => $api
+            ->withHeaders(['PayPal-Request-Id' => 'refund-'.$refund->reference, 'Prefer' => 'return=representation'])
+            ->post('/v2/payments/captures/'.rawurlencode((string) $payment->transaction_id).'/refund', [
+                'amount' => ['currency_code' => $payment->currency->value, 'value' => $this->decimal($refund->amount, $payment->currency)],
+                'custom_id' => $refund->reference,
+            ]));
+        if ($response->clientError()) {
+            return RefundResult::refused($this->failure($response)->getMessage());
+        }
+        $id = $response->json('id');
+        if (! $response->successful() || ! is_string($id)) {
+            throw $this->failure($response);
+        }
+
+        return match ($response->json('status')) {
+            'COMPLETED' => RefundResult::done($id),
+            'CANCELLED', 'FAILED' => RefundResult::refused('PayPal did not complete the refund.'),
+            default => RefundResult::pending($id, 'PayPal has the refund, but has not finished it yet.'),
+        };
+    }
+
     public function webhookReference(Request $request): ?string
     {
         $id = match ($request->input('event_type')) {
@@ -139,9 +175,9 @@ class PayPalGateway implements OnlineGateway
     }
 
     /** PayPal refuses "1250.00" for a currency without decimals. */
-    private function amount(Payment $payment): string
+    private function decimal(int $amount, Currency $currency): string
     {
-        return $payment->currency->step() === 100 ? (string) intdiv($payment->amount, 100) : Money::toDecimal($payment->amount);
+        return $currency->step() === 100 ? (string) intdiv($amount, 100) : Money::toDecimal($amount);
     }
 
     private function api(GatewaySetting $setting): PendingRequest

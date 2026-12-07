@@ -15,6 +15,8 @@ import type { InvoiceRow, Paginated } from '@/types/billing';
 
 const props = defineProps<{
     invoices: Paginated<InvoiceRow>;
+    /** By currency. */
+    credit: Record<string, number>;
     list: ListQuery;
     counts: Record<string, number>;
 }>();
@@ -33,6 +35,7 @@ const filters = [
     { value: 'unpaid', label: 'Unpaid' },
     { value: 'overdue', label: 'Overdue' },
     { value: 'paid', label: 'Paid' },
+    { value: 'refunded', label: 'Refunded' },
     { value: 'cancelled', label: 'Cancelled' },
 ];
 </script>
@@ -43,6 +46,17 @@ const filters = [
     <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div class="flex flex-wrap items-start justify-between gap-x-4">
             <Heading title="Invoices" description="What you ordered and paid" />
+            <p
+                v-if="Object.keys(credit).length"
+                class="rounded-xl border bg-card px-4 py-2 text-sm shadow-sm"
+            >
+                Your credit:
+                <strong class="tabular-nums">{{
+                    Object.entries(credit)
+                        .map(([code, amount]) => formatMoney(amount, code))
+                        .join(', ')
+                }}</strong>
+            </p>
         </div>
 
         <p

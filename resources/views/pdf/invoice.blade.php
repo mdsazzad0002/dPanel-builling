@@ -39,7 +39,7 @@
                 <strong>{{ ucfirst($invoice->status->value) }}</strong><br>
                 <span class="muted">
                     Date: {{ $invoice->created_at->toFormattedDateString() }}<br>
-                    @if ($invoice->status === InvoiceStatus::Paid)
+                    @if ($invoice->paid_at !== null)
                         Paid: {{ $invoice->paid_at?->toFormattedDateString() }}
                     @else
                         Due: {{ $invoice->due_at?->toFormattedDateString() }}

@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Billing\BillingException;
+use App\Services\Billing\CreditLedger;
 use App\Services\Billing\InvoicePdf;
 use App\Services\Billing\PaymentRecorder;
 use App\Services\Payments\GatewayException;
@@ -30,9 +31,9 @@ class InvoiceController extends Controller
 {
     use PresentsInvoices, ReadsListQuery;
 
-    private const FILTERS = ['unpaid', 'overdue', 'paid', 'cancelled'];
+    private const FILTERS = ['unpaid', 'overdue', 'paid', 'refunded', 'cancelled'];
 
-    public function index(Request $request): Response
+    public function index(Request $request, CreditLedger $credits): Response
     {
         $list = $this->listQuery($request, self::FILTERS, ['created_at', 'due_at']);
         $filtered = fn (string $filter) => $request->user()->invoices()
@@ -46,12 +47,13 @@ class InvoiceController extends Controller
 
         return Inertia::render('client/invoices/Index', [
             'invoices' => $invoices->paginate(20)->withQueryString()->through($this->invoiceRow(...)),
+            'credit' => $credits->balances($request->user()),
             'list' => $list,
             'counts' => collect(['', ...self::FILTERS])->mapWithKeys(fn (string $filter) => [$filter => $filtered($filter)->count()]),
         ]);
     }
 
-    public function show(Request $request, int $invoice, GatewayManager $gateways): Response
+    public function show(Request $request, int $invoice, GatewayManager $gateways, CreditLedger $credits): Response
     {
         $invoice = $this->own($request, $invoice);
         $payable = $invoice->balance() > 0 ? $gateways->usable($invoice->currency) : [];
@@ -61,10 +63,11 @@ class InvoiceController extends Controller
             // Tries that led to nothing say nothing to the customer.
             'payments' => $invoice->payments()->whereIn('status', [PaymentStatus::Completed, PaymentStatus::Review])->latest('id')->get()
                 ->map(fn (Payment $payment) => [
-                    ...$payment->only(['id', 'gateway', 'status', 'amount']),
+                    ...$payment->only(['id', 'gateway', 'status', 'amount', 'refunded']),
                     'transaction_id' => $payment->transaction_id ?? $payment->customer_reference,
                     'created_at' => $payment->created_at->toIso8601String(),
                 ]),
+            'credit' => $invoice->balance() > 0 ? max(0, $credits->balance($request->user(), $invoice->currency)) : 0,
             'gateways' => array_values(array_map(
                 fn (PaymentGateway $gateway) => ['key' => $gateway->key(), 'name' => $gateway->name()],
                 array_filter($payable, fn (PaymentGateway $gateway) => $gateway instanceof OnlineGateway),
@@ -95,6 +98,15 @@ class InvoiceController extends Controller
         $payment->update(['external_id' => $checkout->externalId]);
 
         return Inertia::location($checkout->url);
+    }
+
+    public function credit(Request $request, int $invoice, PaymentRecorder $recorder): RedirectResponse
+    {
+        $invoice = $this->own($request, $invoice);
+        $this->orFail(fn () => $recorder->payWithCredit($invoice));
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Paid with your credit.')]);
+
+        return to_route('invoices.show', $invoice);
     }
 
     public function claim(Request $request, int $invoice, GatewayManager $gateways, PaymentRecorder $recorder): RedirectResponse

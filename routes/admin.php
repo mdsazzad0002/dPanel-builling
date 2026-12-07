@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\IpAddressController;
 use App\Http\Controllers\Admin\LoginSettingController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\Admin\ServerRevokeController;
@@ -59,10 +60,14 @@ Route::middleware(['auth', 'verified', 'staff:admin', LogActivity::class])->pref
     Route::post('payments/{payment}/approve', [PaymentController::class, 'approve'])->name('payments.approve');
     Route::post('payments/{payment}/reject', [PaymentController::class, 'reject'])->name('payments.reject');
 
+    Route::post('payments/{payment}/refunds', [RefundController::class, 'store'])->middleware('throttle:10,1')->name('payments.refund');
+    Route::post('refunds/{refund}/decide', [RefundController::class, 'decide'])->name('refunds.decide');
+
     Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
     Route::get('customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
     Route::put('customers/{customer}/role', [CustomerController::class, 'role'])->name('customers.role');
     Route::post('customers/{customer}/login', [CustomerController::class, 'login'])->middleware('throttle:20,1')->name('customers.login');
+    Route::post('customers/{customer}/credit', [CustomerController::class, 'credit'])->name('customers.credit');
     Route::get('activity', ActivityController::class)->name('activity.index');
 
     Route::get('services', [ServiceController::class, 'index'])->name('services.index');

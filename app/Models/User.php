@@ -107,6 +107,12 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Ticket::class);
     }
 
+    /** @return HasMany<Credit, $this> */
+    public function credits(): HasMany
+    {
+        return $this->hasMany(Credit::class);
+    }
+
     /** @return HasMany<Service, $this> */
     public function services(): HasMany
     {

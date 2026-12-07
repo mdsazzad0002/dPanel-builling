@@ -10,6 +10,8 @@ import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
 import StatusPill from '@/components/StatusPill.vue';
 import TicketStatusBadge from '@/components/TicketStatusBadge.vue';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     actionLabel,
     countryName,
@@ -17,7 +19,12 @@ import {
     formatDateTime,
     formatMoney,
 } from '@/lib/format';
-import { index, login, role } from '@/routes/admin/customers';
+import {
+    credit as changeCredit,
+    index,
+    login,
+    role,
+} from '@/routes/admin/customers';
 import { show as showDomain } from '@/routes/admin/domains';
 import {
     index as allInvoices,
@@ -43,6 +50,16 @@ const props = defineProps<{
         created_at: string;
     };
     profile: Record<string, string | null> | null;
+    /** By currency. */
+    credit: Record<string, number>;
+    credits: {
+        id: number;
+        currency: string;
+        amount: number;
+        reason: string;
+        created_at: string;
+    }[];
+    currencies: string[];
     services: ServiceRow[];
     domains: DomainRow[];
     /** The newest ten, as the tickets. */
@@ -62,11 +79,14 @@ defineOptions({
 });
 
 const page = usePage();
+const control =
+    'h-9 w-full rounded-lg border border-input bg-card px-3 text-sm shadow-xs dark:bg-input/30';
 const tabs = [
     { key: 'overview', label: 'Overview' },
     { key: 'services', label: 'Hosting' },
     { key: 'domains', label: 'Domains' },
     { key: 'invoices', label: 'Invoices' },
+    { key: 'credit', label: 'Credit' },
     { key: 'tickets', label: 'Tickets' },
 ];
 
@@ -325,6 +345,111 @@ const billing = computed(() => [
                         >All invoices</Link
                     ></Button
                 >
+            </template>
+            <template #credit>
+                <div
+                    class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]"
+                >
+                    <section
+                        class="rounded-2xl border bg-card p-4 text-sm shadow-sm sm:p-6"
+                    >
+                        <h2 class="mb-3 font-medium">
+                            Credit:
+                            {{
+                                Object.entries(credit)
+                                    .map(([code, amount]) =>
+                                        formatMoney(amount, code),
+                                    )
+                                    .join(', ') || 'none'
+                            }}
+                        </h2>
+                        <ul class="divide-y">
+                            <li
+                                v-for="item in credits"
+                                :key="item.id"
+                                class="flex justify-between gap-4 py-2"
+                            >
+                                <span class="min-w-0 wrap-anywhere"
+                                    >{{ item.reason }}
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >{{
+                                            formatDateTime(item.created_at)
+                                        }}</span
+                                    ></span
+                                >
+                                <span class="whitespace-nowrap tabular-nums">{{
+                                    formatMoney(item.amount, item.currency)
+                                }}</span>
+                            </li>
+                        </ul>
+                    </section>
+                    <Form
+                        v-bind="changeCredit.form(customer.id)"
+                        class="grid gap-4 rounded-2xl border bg-card p-4 text-sm shadow-sm sm:p-6"
+                        reset-on-success
+                        v-slot="{ errors, processing }"
+                    >
+                        <h2 class="font-medium">Change the credit</h2>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="grid gap-2">
+                                <Label for="direction">What</Label>
+                                <select
+                                    id="direction"
+                                    name="direction"
+                                    :class="control"
+                                >
+                                    <option value="add">Add</option>
+                                    <option value="take">Take away</option>
+                                </select>
+                            </div>
+                            <div class="grid gap-2">
+                                <Label for="currency">Currency</Label>
+                                <select
+                                    id="currency"
+                                    name="currency"
+                                    :class="control"
+                                >
+                                    <option
+                                        v-for="code in currencies"
+                                        :key="code"
+                                    >
+                                        {{ code }}
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="amount">Amount</Label>
+                            <Input
+                                id="amount"
+                                name="amount"
+                                required
+                                inputmode="decimal"
+                            />
+                            <InputError
+                                :message="errors.amount ?? errors.currency"
+                            />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="reason">Reason</Label>
+                            <Input
+                                id="reason"
+                                name="reason"
+                                required
+                                maxlength="255"
+                            />
+                            <InputError :message="errors.reason" />
+                        </div>
+                        <p class="text-muted-foreground">
+                            Renewals use it by themselves. For other invoices
+                            the customer chooses.
+                        </p>
+                        <Button type="submit" :disabled="processing"
+                            >Save</Button
+                        >
+                    </Form>
+                </div>
             </template>
             <template #tickets>
                 <p

@@ -5,6 +5,7 @@ namespace App\Services\Payments;
 use App\Enums\Currency;
 use App\Models\GatewaySetting;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Support\Countries;
 use App\Support\Money;
 use Illuminate\Http\Client\ConnectionException;
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
 /** Cards, bKash, Nagad and banks of Bangladesh. https://developer.sslcommerz.com/doc/v4/ */
-class SslCommerzGateway implements OnlineGateway
+class SslCommerzGateway implements RefundingGateway
 {
     public function key(): string
     {
@@ -103,6 +104,35 @@ class SslCommerzGateway implements OnlineGateway
         return (string) ($data['risk_level'] ?? '0') === '1'
             ? GatewayResult::review($transaction, $amount, $currency, 'SSLCommerz marks this payment as risky. Check the customer before you approve it.')
             : GatewayResult::paid($transaction, $amount, $currency);
+    }
+
+    /** It settles in taka, so for another currency the staff use its own panel. */
+    public function canRefund(Payment $payment): bool
+    {
+        return $payment->transaction_id !== null && $payment->currency === Currency::BDT;
+    }
+
+    /** SSLCommerz must have allowed the IP address of this server for refunds. */
+    public function refund(Payment $payment, Refund $refund, GatewaySetting $setting): RefundResult
+    {
+        $data = $this->query($setting, 'merchantTransIDvalidationAPI.php', [
+            'bank_tran_id' => (string) $payment->transaction_id,
+            'refund_trans_id' => $refund->reference,
+            'refund_amount' => Money::toDecimal($refund->amount),
+            'refund_remarks' => mb_substr($refund->reason ?? 'Refund of invoice '.$payment->invoice->number, 0, 255),
+        ]);
+        $text = fn (string $key): string => is_scalar($value = $data[$key] ?? null) ? (string) $value : '';
+        if ($text('APIConnect') !== 'DONE') {
+            return RefundResult::refused('SSLCommerz did not accept the request: '.($text('APIConnect') ?: 'no reason given').'. Is the IP address of this server allowed there?');
+        }
+        $id = $text('refund_ref_id');
+
+        return match (strtolower($text('status'))) {
+            'success' => RefundResult::done($id),
+            'failed' => RefundResult::refused('SSLCommerz refused the refund: '.($text('errorReason') ?: 'no reason given')),
+            'processing' => RefundResult::pending($id ?: null, 'SSLCommerz has the refund, but has not finished it yet.'),
+            default => throw new GatewayException('SSLCommerz gave an unclear answer about the refund.'),
+        };
     }
 
     public function webhookReference(Request $request): ?string

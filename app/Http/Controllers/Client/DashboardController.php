@@ -38,11 +38,12 @@ class DashboardController extends Controller
             'unpaid_count' => (clone $unpaid)->count(),
             'invoices' => $unpaid
                 ->withSum(['payments as paid_amount' => fn (Builder $query) => $query->where('status', PaymentStatus::Completed)], 'amount')
+                ->withSum(['payments as refunded_amount' => fn (Builder $query) => $query->where('status', PaymentStatus::Completed)], 'refunded')
                 ->withExists(['payments as in_review' => fn (Builder $query) => $query->where('status', PaymentStatus::Review)])
                 ->orderBy('due_at')->orderBy('id')->limit(self::ROWS)->get()
                 ->map(fn (Invoice $invoice) => [
                     ...$this->invoiceRow($invoice),
-                    'balance' => max(0, $invoice->total - (int) $invoice->getAttribute('paid_amount')),
+                    'balance' => max(0, $invoice->total - (int) $invoice->getAttribute('paid_amount') + (int) $invoice->getAttribute('refunded_amount')),
                     'in_review' => (bool) $invoice->getAttribute('in_review'),
                 ]),
             'counts' => [

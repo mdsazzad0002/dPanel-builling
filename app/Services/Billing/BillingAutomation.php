@@ -38,6 +38,8 @@ class BillingAutomation
         private readonly ServiceRenewer $renewer,
         private readonly DomainOrderer $domains,
         private readonly ServiceManager $services,
+        private readonly PaymentRecorder $payments,
+        private readonly CreditLedger $credits,
     ) {}
 
     /** @return array<string, int> how many of each were done */
@@ -61,7 +63,7 @@ class BillingAutomation
             ->whereDoesntHave('orderItems', fn (Builder $query) => $query->where('kind', OrderItemKind::Renewal)->tap(OrderItem::open(...)))
             ->chunkById(100, function ($services) use (&$count): void {
                 foreach ($services as $service) {
-                    $count += $this->attempt(fn () => $this->renewer->invoice($service) !== null);
+                    $count += $this->attempt(fn () => $this->withCredit($this->renewer->invoice($service)));
                 }
             });
 
@@ -88,7 +90,7 @@ class BillingAutomation
 
                         continue;
                     }
-                    $count += $this->attempt(fn () => (bool) $this->domains->renew($domain, 1, null));
+                    $count += $this->attempt(fn () => $this->withCredit($this->domains->renew($domain, 1, null)));
                 }
             });
         if ($problems !== []) {
@@ -99,6 +101,20 @@ class BillingAutomation
         }
 
         return $count;
+    }
+
+    /** A renewal uses what the customer has with us, so nothing stops while there is credit. */
+    private function withCredit(?Invoice $invoice): bool
+    {
+        if ($invoice !== null && $invoice->balance() > 0 && $this->credits->balance($invoice->user, $invoice->currency) > 0) {
+            $this->attempt(function () use ($invoice): bool {
+                $this->payments->payWithCredit($invoice);
+
+                return true;
+            });
+        }
+
+        return $invoice !== null;
     }
 
     /** Before the due date, on the days from the settings. */

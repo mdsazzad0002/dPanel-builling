@@ -47,6 +47,10 @@ final class EmailTemplates
                 'Your payment for invoice {invoice_number} was not accepted',
                 "We could not confirm your payment, so the invoice is still open.\n\n{reason}"),
 
+            'payment_refunded' => self::make('Invoices', 'Payment refunded', self::INVOICE + ['amount' => 'Amount refunded', 'where' => 'Where it went', 'reason' => 'Why, from the staff'],
+                'Refund for invoice {invoice_number}',
+                "Hello {name},\n\nWe refunded {amount} of invoice {invoice_number}.\n\n{where}\n\nReason: {reason}"),
+
             'service_ready' => self::make('Hosting', 'Hosting ready', self::SERVICE,
                 'Your hosting {plan} is ready',
                 'You can open the control panel from your account, without another password.'),

@@ -9,7 +9,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDateTime, formatMoney } from '@/lib/format';
-import { cancel, claim, index, pay, pdf } from '@/routes/invoices';
+import {
+    cancel,
+    claim,
+    credit as payWithCredit,
+    index,
+    pay,
+    pdf,
+} from '@/routes/invoices';
 import type { InvoiceDetails, PaymentStatus } from '@/types/billing';
 
 const props = defineProps<{
@@ -19,9 +26,12 @@ const props = defineProps<{
         gateway: string;
         status: PaymentStatus;
         amount: number;
+        refunded: number;
         transaction_id: string | null;
         created_at: string;
     }[];
+    /** In the currency of the invoice. */
+    credit: number;
     gateways: { key: string; name: string }[];
     manual_instructions: string | null;
     result: string | null;
@@ -90,6 +100,22 @@ const message = computed(() => {
             <h2 class="font-medium">
                 Pay {{ formatMoney(invoice.balance, invoice.currency) }}
             </h2>
+            <Form
+                v-if="credit"
+                v-bind="payWithCredit.form(invoice.id)"
+                v-slot="{ processing }"
+            >
+                <Button type="submit" :disabled="processing"
+                    >Use
+                    {{
+                        formatMoney(
+                            Math.min(credit, invoice.balance),
+                            invoice.currency,
+                        )
+                    }}
+                    of your credit</Button
+                >
+            </Form>
             <p
                 v-if="!gateways.length && manual_instructions === null"
                 class="text-sm text-muted-foreground"
@@ -156,13 +182,20 @@ const message = computed(() => {
                     <span class="min-w-0 break-all"
                         >{{ formatDateTime(payment.created_at) }}
                         <span class="text-muted-foreground">{{
-                            payment.transaction_id
+                            payment.gateway === 'credit'
+                                ? 'From your credit'
+                                : payment.transaction_id
                         }}</span></span
                     >
                     <span
                         >{{ formatMoney(payment.amount, invoice.currency) }}
                         <span v-if="payment.status === 'review'"
                             >(being checked)</span
+                        ><span v-if="payment.refunded">
+                            ({{
+                                formatMoney(payment.refunded, invoice.currency)
+                            }}
+                            refunded)</span
                         ></span
                     >
                 </li>

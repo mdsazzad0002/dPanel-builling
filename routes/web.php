@@ -29,6 +29,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->whereNumber('invoice')->name('invoices.show');
     Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->whereNumber('invoice')->middleware('throttle:30,1')->name('invoices.pdf');
     Route::post('invoices/{invoice}/pay/{gateway}', [InvoiceController::class, 'pay'])->whereNumber('invoice')->middleware('throttle:10,1')->name('invoices.pay');
+    Route::post('invoices/{invoice}/credit', [InvoiceController::class, 'credit'])->whereNumber('invoice')->middleware('throttle:10,1')->name('invoices.credit');
     Route::post('invoices/{invoice}/claim', [InvoiceController::class, 'claim'])->whereNumber('invoice')->middleware('throttle:10,1')->name('invoices.claim');
     Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->whereNumber('invoice')->name('invoices.cancel');
 

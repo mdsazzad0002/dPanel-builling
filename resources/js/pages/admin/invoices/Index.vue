@@ -39,6 +39,7 @@ const filters = [
     { value: 'unpaid', label: 'Unpaid' },
     { value: 'overdue', label: 'Overdue' },
     { value: 'paid', label: 'Paid' },
+    { value: 'refunded', label: 'Refunded' },
     { value: 'cancelled', label: 'Cancelled' },
 ];
 </script>

@@ -7,14 +7,20 @@ use App\Concerns\PresentsInvoices;
 use App\Concerns\PresentsServices;
 use App\Concerns\PresentsTickets;
 use App\Concerns\ReadsListQuery;
+use App\Enums\Currency;
 use App\Enums\InvoiceStatus;
 use App\Enums\ServiceStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\ClientProfile;
+use App\Models\Credit;
 use App\Models\User;
+use App\Services\Billing\BillingException;
+use App\Services\Billing\CreditLedger;
+use App\Support\Currencies;
 use App\Support\LoginTokens;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,7 +63,7 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function show(User $customer): Response
+    public function show(User $customer, CreditLedger $credits): Response
     {
         return Inertia::render('admin/customers/Show', [
             'customer' => [
@@ -67,6 +73,11 @@ class CustomerController extends Controller
                 'created_at' => $customer->created_at?->toIso8601String(),
             ],
             'profile' => $customer->profile?->only(ClientProfile::FIELDS),
+            'credit' => $credits->balances($customer),
+            'credits' => $customer->credits()->latest('id')->limit(50)->get()->map(fn (Credit $credit) => [
+                ...$credit->only(['id', 'currency', 'amount', 'reason']), 'created_at' => $credit->created_at->toIso8601String(),
+            ]),
+            'currencies' => array_column(Currencies::all(), 'value'),
             'services' => $customer->services()->latest('id')->get()->map($this->serviceRow(...)),
             'domains' => $customer->domains()->latest('id')->get()->map($this->domainRow(...)),
             'invoices' => $customer->invoices()->latest('id')->limit(self::ROWS)->get()->map($this->invoiceRow(...)),
@@ -91,6 +102,28 @@ class CustomerController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Role changed.')]);
 
         return to_route('admin.customers.show', $customer);
+    }
+
+    public function credit(Request $request, User $customer, CreditLedger $credits): RedirectResponse
+    {
+        $currency = Currency::from($request->validate(['currency' => ['required', Rule::in(array_column(Currencies::all(), 'value'))]])['currency']);
+        $data = $request->validate([
+            'amount' => ['required', 'string', 'regex:'.$currency->pattern()],
+            'direction' => ['required', Rule::in(['add', 'take'])],
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+        $amount = Money::toMinor($data['amount']);
+        try {
+            if ($amount === 0) {
+                throw new BillingException(__('The amount must be more than zero.'));
+            }
+            $credits->change($customer, $currency, $data['direction'] === 'add' ? $amount : -$amount, $data['reason'], $request->user());
+        } catch (BillingException $e) {
+            throw ValidationException::withMessages(['amount' => $e->getMessage()]);
+        }
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Credit changed.')]);
+
+        return to_route('admin.customers.show', ['customer' => $customer, 'tab' => 'credit']);
     }
 
     public function login(Request $request, User $customer): BaseResponse
