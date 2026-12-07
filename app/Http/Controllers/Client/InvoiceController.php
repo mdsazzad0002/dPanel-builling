@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Client;
 
 use App\Concerns\PresentsInvoices;
+use App\Concerns\ReadsListQuery;
+use App\Enums\InvoiceStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
@@ -14,6 +16,7 @@ use App\Services\Payments\GatewayException;
 use App\Services\Payments\GatewayManager;
 use App\Services\Payments\OnlineGateway;
 use App\Services\Payments\PaymentGateway;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -25,12 +28,26 @@ use Symfony\Component\HttpFoundation\Response as BaseResponse;
 /** A customer's own invoices; someone else's is a 404. */
 class InvoiceController extends Controller
 {
-    use PresentsInvoices;
+    use PresentsInvoices, ReadsListQuery;
+
+    private const FILTERS = ['unpaid', 'overdue', 'paid', 'cancelled'];
 
     public function index(Request $request): Response
     {
+        $list = $this->listQuery($request, self::FILTERS, ['created_at', 'due_at']);
+        $filtered = fn (string $filter) => $request->user()->invoices()
+            ->when($filter === 'overdue', fn (Builder $query) => $query->where('status', InvoiceStatus::Unpaid)->where('due_at', '<', now()))
+            ->when(InvoiceStatus::tryFrom($filter), fn (Builder $query, InvoiceStatus $status) => $query->where('status', $status));
+        $invoices = $filtered($list['filter'])
+            ->when($list['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->where('number', 'like', $this->like($list['search']))
+                ->orWhereHas('items', fn (Builder $query) => $query->where('description', 'like', $this->like($list['search'])))))
+            ->tap(fn ($query) => $this->sortList($query, $list));
+
         return Inertia::render('client/invoices/Index', [
-            'invoices' => $request->user()->invoices()->latest('id')->paginate(20)->through($this->invoiceRow(...)),
+            'invoices' => $invoices->paginate(20)->withQueryString()->through($this->invoiceRow(...)),
+            'list' => $list,
+            'counts' => collect(['', ...self::FILTERS])->mapWithKeys(fn (string $filter) => [$filter => $filtered($filter)->count()]),
         ]);
     }
 

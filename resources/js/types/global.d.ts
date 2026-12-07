@@ -25,6 +25,7 @@ declare module '@inertiajs/core' {
             store_categories: PlanCategoryInfo[];
             brand: Brand;
             auth: Auth;
+            unpaid_invoices: number;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

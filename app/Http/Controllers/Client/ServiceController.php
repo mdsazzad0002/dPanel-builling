@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Client;
 
 use App\Concerns\PresentsInvoices;
 use App\Concerns\PresentsServices;
+use App\Concerns\ReadsListQuery;
 use App\Enums\InvoiceStatus;
 use App\Enums\ServiceStatus;
 use App\Http\Controllers\Controller;
@@ -15,6 +16,7 @@ use App\Services\Billing\BillingException;
 use App\Services\Billing\ServiceUpgrader;
 use App\Services\Provisioning\ProvisioningException;
 use App\Services\Provisioning\ServiceManager;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,12 +28,30 @@ use Symfony\Component\HttpFoundation\Response as BaseResponse;
 /** A customer's own hosting; someone else's is a 404. */
 class ServiceController extends Controller
 {
-    use PresentsInvoices, PresentsServices;
+    use PresentsInvoices, PresentsServices, ReadsListQuery;
+
+    /** To a customer, one that failed is still being set up. */
+    private const FILTERS = [
+        'active' => [ServiceStatus::Active],
+        'pending' => [ServiceStatus::Pending, ServiceStatus::Failed],
+        'suspended' => [ServiceStatus::Suspended],
+        'terminated' => [ServiceStatus::Terminated],
+    ];
 
     public function index(Request $request): Response
     {
+        $list = $this->listQuery($request, array_keys(self::FILTERS), ['plan_name', 'next_due_at']);
+        $services = $request->user()->services()->with('server')
+            ->when(self::FILTERS[$list['filter']] ?? null, fn (Builder $query, array $statuses) => $query->whereIn('status', $statuses))
+            ->when($list['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->where('plan_name', 'like', $this->like($list['search']))->orWhere('hostname', 'like', $this->like($list['search']))))
+            ->tap(fn ($query) => $this->sortList($query, $list));
+        $counts = $request->user()->services()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
         return Inertia::render('client/services/Index', [
-            'services' => $request->user()->services()->latest('id')->paginate(12)->through($this->customerRow(...)),
+            'services' => $services->paginate(12)->withQueryString()->through($this->customerServiceRow(...)),
+            'list' => $list,
+            'counts' => ['' => (int) $counts->sum(), ...array_map(fn (array $statuses) => (int) $counts->only(array_column($statuses, 'value'))->sum(), self::FILTERS)],
         ]);
     }
 
@@ -44,7 +64,7 @@ class ServiceController extends Controller
 
         return Inertia::render('client/services/Show', [
             'service' => [
-                ...$this->customerRow($service),
+                ...$this->customerServiceRow($service),
                 'limits' => $limits($service->package_slug),
                 'suspend_reason' => $service->status === ServiceStatus::Suspended ? $service->suspend_reason : null,
                 'delete_after' => $service->status === ServiceStatus::Terminated ? $service->delete_after?->toIso8601String() : null,
@@ -133,15 +153,6 @@ class ServiceController extends Controller
     private function own(Request $request, int $service): Service
     {
         return $request->user()->services()->with(['server.packages', 'ipAddress'])->findOrFail($service);
-    }
-
-    /** @return array<string, mixed> */
-    private function customerRow(Service $service): array
-    {
-        $row = $this->serviceRow($service);
-
-        // That the staff have something to fix is not the customer's problem.
-        return $service->status === ServiceStatus::Failed ? ['status' => ServiceStatus::Pending] + $row : $row;
     }
 
     /** @return array<string, mixed>|null */

@@ -12,10 +12,12 @@ use App\Enums\ServerStatus;
 use App\Enums\ServiceStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Models\ClientProfile;
 use App\Models\Domain;
 use App\Models\Invoice;
 use App\Models\Server;
 use App\Models\Service;
+use App\Services\Domains\RegistrarManager;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -27,7 +29,7 @@ class DashboardController extends Controller
 
     private const ROWS = 5;
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, RegistrarManager $registrars): Response
     {
         $user = $request->user();
         $unpaid = $user->invoices()->where('status', InvoiceStatus::Unpaid);
@@ -43,8 +45,15 @@ class DashboardController extends Controller
                     'balance' => max(0, $invoice->total - (int) $invoice->getAttribute('paid_amount')),
                     'in_review' => (bool) $invoice->getAttribute('in_review'),
                 ]),
-            'services' => $user->services()->where('status', '!=', ServiceStatus::Terminated)
-                ->latest('id')->limit(self::ROWS)->get()->map($this->serviceRow(...)),
+            'counts' => [
+                'services' => $user->services()->where('status', '!=', ServiceStatus::Terminated)->count(),
+                'domains' => $user->domains()->where('status', '!=', DomainStatus::Closed)->count(),
+                'ending' => $user->domains()->where('status', DomainStatus::Active)->where('expires_at', '<', now()->addDays(DomainController::WARN_DAYS + 1))->count(),
+            ],
+            'profile' => $user->profile?->only(ClientProfile::FIELDS),
+            'sells_domains' => $registrars->tldsForSale()->isNotEmpty(),
+            'services' => $user->services()->with('server')->where('status', '!=', ServiceStatus::Terminated)
+                ->latest('id')->limit(self::ROWS)->get()->map($this->customerServiceRow(...)),
             // One that is not registered yet has no end date and comes last.
             'domains' => $user->domains()->where('status', '!=', DomainStatus::Closed)
                 ->orderByRaw('expires_at is null')->orderBy('expires_at')->orderBy('id')

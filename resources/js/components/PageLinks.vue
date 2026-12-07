@@ -13,12 +13,12 @@ defineProps<{ page: Paginated<unknown> }>();
         aria-label="Pages"
     >
         <Button v-if="page.prev_page_url" variant="outline" size="sm" as-child>
-            <Link :href="page.prev_page_url">Newer</Link>
+            <Link :href="page.prev_page_url">Previous</Link>
         </Button>
         <span v-else></span>
         <span>Page {{ page.current_page }} of {{ page.last_page }}</span>
         <Button v-if="page.next_page_url" variant="outline" size="sm" as-child>
-            <Link :href="page.next_page_url">Older</Link>
+            <Link :href="page.next_page_url">Next</Link>
         </Button>
         <span v-else></span>
     </nav>

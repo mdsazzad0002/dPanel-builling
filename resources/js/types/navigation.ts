@@ -6,6 +6,12 @@ export type BreadcrumbItem = {
     href: NonNullable<InertiaLinkProps['href']>;
 };
 
+export type NavSection = {
+    title: string;
+    icon: LucideIcon;
+    items: (NavItem & { count?: number })[];
+};
+
 export type NavItem = {
     title: string;
     href: NonNullable<InertiaLinkProps['href']>;

@@ -17,6 +17,12 @@ export type ServiceRow = {
     created_at: string;
 };
 
+/** In the customer's own pages. */
+export type CustomerServiceRow = ServiceRow & {
+    /** The control panel can be opened now. */
+    has_panel: boolean;
+};
+
 /** How to reach a virtual server. */
 export type VpsDetails = {
     hostname: string | null;

@@ -4,6 +4,7 @@ use App\Http\Controllers\Client\DashboardController;
 use App\Http\Controllers\Client\DnsController;
 use App\Http\Controllers\Client\DomainController;
 use App\Http\Controllers\Client\InvoiceController;
+use App\Http\Controllers\Client\SearchController;
 use App\Http\Controllers\Client\ServiceController;
 use App\Http\Controllers\Store\CheckoutController;
 use App\Http\Controllers\Store\DomainCheckoutController;
@@ -17,6 +18,8 @@ Route::get('domains/search', DomainSearchController::class)->middleware('throttl
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    Route::get('search', SearchController::class)->middleware('throttle:120,1')->name('search');
 
     Route::get('order/{plan}', [CheckoutController::class, 'show'])->middleware('throttle:60,1')->name('checkout.show');
     Route::post('order/{plan}', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');

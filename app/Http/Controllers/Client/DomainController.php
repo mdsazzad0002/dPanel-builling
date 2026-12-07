@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Concerns\PresentsDomains;
+use App\Concerns\ReadsListQuery;
 use App\Enums\DomainStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\ServiceStatus;
@@ -16,6 +17,7 @@ use App\Services\Domains\DomainOrderer;
 use App\Services\Domains\Nameservers;
 use App\Services\Domains\RegistrarException;
 use App\Services\Domains\RegistrarManager;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -26,15 +28,31 @@ use Symfony\Component\HttpFoundation\Response as BaseResponse;
 /** A customer's own domains; someone else's is a 404. */
 class DomainController extends Controller
 {
-    use PresentsDomains;
+    use PresentsDomains, ReadsListQuery;
 
-    private const WARN_DAYS = 30;
+    public const WARN_DAYS = 30;
+
+    private const FILTERS = [
+        'active' => [DomainStatus::Active],
+        'pending' => [DomainStatus::Pending, DomainStatus::Transferring],
+        'expired' => [DomainStatus::Expired],
+        'closed' => [DomainStatus::Closed],
+    ];
 
     public function index(Request $request): Response
     {
+        $list = $this->listQuery($request, array_keys(self::FILTERS), ['name', 'expires_at']);
+        $domains = $request->user()->domains()
+            ->when(self::FILTERS[$list['filter']] ?? null, fn (Builder $query, array $statuses) => $query->whereIn('status', $statuses))
+            ->when($list['search'] !== '', fn (Builder $query) => $query->where('name', 'like', $this->like($list['search'])))
+            ->when($list['sort'] === '', fn (Builder $query) => $query->orderByRaw('status = ?', [DomainStatus::Closed->value]))
+            ->tap(fn ($query) => $this->sortList($query, $list));
+        $counts = $request->user()->domains()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
         return Inertia::render('client/domains/Index', [
-            'domains' => $request->user()->domains()->orderByRaw('status = ?', [DomainStatus::Closed->value])->latest('id')
-                ->paginate(12)->through($this->customerRow(...)),
+            'domains' => $domains->paginate(12)->withQueryString()->through(fn (Domain $domain) => [...$this->customerRow($domain), 'can_renew' => $this->canRenew($domain)]),
+            'list' => $list,
+            'counts' => ['' => (int) $counts->sum(), ...array_map(fn (array $statuses) => (int) $counts->only(array_column($statuses, 'value'))->sum(), self::FILTERS)],
         ]);
     }
 
@@ -123,7 +141,10 @@ class DomainController extends Controller
             $manager->setAutoRenew($domain, $autoRenew, $request->user());
         });
 
-        return $this->done($domain, $autoRenew ? __('Automatic renewal is on.') : __('Automatic renewal is off.'));
+        $response = $this->done($domain, $autoRenew ? __('Automatic renewal is on.') : __('Automatic renewal is off.'));
+
+        // It can also be switched in the list.
+        return $request->boolean('stay') ? back() : $response;
     }
 
     public function renew(Request $request, int $domain, DomainOrderer $orderer): RedirectResponse

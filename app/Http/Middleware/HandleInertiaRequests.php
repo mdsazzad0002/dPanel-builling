@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\InvoiceStatus;
 use App\Enums\PlanCategory;
 use App\Models\Plan;
 use App\Models\Setting;
@@ -53,6 +54,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            // The number next to Invoices in the menu.
+            'unpaid_invoices' => fn () => (int) $request->user()?->invoices()->where('status', InvoiceStatus::Unpaid)->count(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

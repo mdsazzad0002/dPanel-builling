@@ -7,6 +7,7 @@ import {
     Globe,
     GlobeLock,
     HardDrive,
+    House,
     KeyRound,
     LayoutGrid,
     Mail,
@@ -20,6 +21,7 @@ import {
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
+import NavSections from '@/components/NavSections.vue';
 import NavUser from '@/components/NavUser.vue';
 import {
     Sidebar,
@@ -30,7 +32,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { dashboard, home } from '@/routes';
 import { edit as loginSettings } from '@/routes/admin/login-settings';
 import { edit as automation } from '@/routes/admin/automation';
 import { edit as billingSettings } from '@/routes/admin/billing';
@@ -45,10 +47,10 @@ import { index as servers } from '@/routes/admin/servers';
 import { index as adminServices } from '@/routes/admin/services';
 import { edit as systemSettings } from '@/routes/admin/settings';
 import { index as tlds } from '@/routes/admin/tlds';
-import { index as domains } from '@/routes/domains';
+import { index as domains, search as findDomain } from '@/routes/domains';
 import { index as invoices } from '@/routes/invoices';
 import { index as services } from '@/routes/services';
-import type { NavItem } from '@/types';
+import type { NavItem, NavSection } from '@/types';
 
 const mainNavItems: NavItem[] = [
     {
@@ -84,6 +86,36 @@ const adminNavItems: NavItem[] = [
 
 const page = usePage();
 const isAdmin = computed(() => page.props.auth.user?.role === 'admin');
+
+const customerSections = computed<NavSection[]>(() => [
+    {
+        title: 'Hosting',
+        icon: HardDrive,
+        items: [
+            { title: 'My hosting', href: services() },
+            { title: 'Order hosting', href: `${home.url()}#plans` },
+        ],
+    },
+    {
+        title: 'Domains',
+        icon: Globe,
+        items: [
+            { title: 'My domains', href: domains() },
+            { title: 'Register a domain', href: findDomain() },
+        ],
+    },
+    {
+        title: 'Billing',
+        icon: ReceiptText,
+        items: [
+            {
+                title: 'My invoices',
+                href: invoices(),
+                count: page.props.unpaid_invoices,
+            },
+        ],
+    },
+]);
 </script>
 
 <template>
@@ -101,12 +133,34 @@ const isAdmin = computed(() => page.props.auth.user?.role === 'admin');
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="mainNavItems" />
-            <NavMain v-if="isAdmin" label="Admin" :items="adminNavItems" />
+            <template v-if="isAdmin">
+                <NavMain :items="mainNavItems" />
+                <NavMain label="Admin" :items="adminNavItems" />
+            </template>
+            <NavSections
+                v-else
+                :home="mainNavItems[0]"
+                :sections="customerSections"
+            />
         </SidebarContent>
 
         <SidebarFooter>
-            <NavUser />
+            <NavUser v-if="isAdmin" />
+            <!-- Customers have their own menu at the top right. -->
+            <SidebarMenu v-else>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        as-child
+                        tooltip="Visit home page"
+                        class="h-10 font-medium"
+                    >
+                        <Link :href="home()">
+                            <House aria-hidden="true" />
+                            <span>Visit home page</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
         </SidebarFooter>
     </Sidebar>
     <slot />
