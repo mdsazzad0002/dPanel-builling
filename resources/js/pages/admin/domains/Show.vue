@@ -3,6 +3,7 @@ import { Form, Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Check, Eye, RefreshCw, RotateCcw, TriangleAlert } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import DomainStatusBadge from '@/components/DomainStatusBadge.vue';
+import PageHeader from '@/components/admin/PageHeader.vue';
 import InputError from '@/components/InputError.vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
 import PageTabs from '@/components/PageTabs.vue';
@@ -185,46 +186,36 @@ const control =
 <template>
     <Head :title="`${domain.name}, ${customer.name}`" />
 
-    <div class="max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <header class="flex flex-wrap items-start justify-between gap-4">
-            <div class="min-w-0 space-y-1">
-                <div class="flex flex-wrap items-center gap-3">
-                    <h1
-                        class="text-xl font-semibold tracking-tight wrap-anywhere"
-                    >
-                        {{ domain.name }}
-                    </h1>
-                    <DomainStatusBadge :status="domain.status" />
-                </div>
-                <p class="text-sm wrap-anywhere text-muted-foreground">
-                    {{ customer.name }}, {{ customer.email }}
-                </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <Form
-                    v-if="can.sync"
-                    v-bind="sync.form(domain.id)"
-                    v-slot="{ processing }"
-                >
-                    <Button
-                        type="submit"
-                        variant="outline"
-                        :disabled="processing"
-                    >
-                        <Spinner v-if="processing" />
-                        <RefreshCw v-else aria-hidden="true" />
-                        Compare with registrar
-                    </Button>
-                </Form>
-                <Button
-                    v-if="can.close"
-                    variant="outline"
-                    class="text-destructive hover:text-destructive dark:text-red-400"
-                    @click="dialog = 'close'"
-                    >Close</Button
-                >
-            </div>
-        </header>
+    <div
+        class="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+    >
+        <PageHeader
+            :title="domain.name"
+            :description="`${customer.name}, ${customer.email}`"
+        >
+            <template #status
+                ><DomainStatusBadge :status="domain.status"
+            /></template>
+
+            <Form
+                v-if="can.sync"
+                v-bind="sync.form(domain.id)"
+                v-slot="{ processing }"
+            >
+                <Button type="submit" variant="outline" :disabled="processing">
+                    <Spinner v-if="processing" />
+                    <RefreshCw v-else aria-hidden="true" />
+                    Compare with registrar
+                </Button>
+            </Form>
+            <Button
+                v-if="can.close"
+                variant="outline"
+                class="text-destructive hover:text-destructive dark:text-red-400"
+                @click="dialog = 'close'"
+                >Close</Button
+            >
+        </PageHeader>
         <InputError role="alert" :message="page.props.errors.domain" />
 
         <section
@@ -371,7 +362,9 @@ const control =
 
         <PageTabs :tabs="tabs" label="About this domain">
             <template #overview>
-                <div class="grid items-start gap-6 lg:grid-cols-2">
+                <div
+                    class="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-3"
+                >
                     <section :class="card">
                         <h2 class="mb-4 font-medium">Details</h2>
                         <dl class="space-y-3 text-sm">

@@ -9,6 +9,8 @@ export type BreadcrumbItem = {
 export type NavSection = {
     title: string;
     icon: LucideIcon;
+    /** Goes to the first item; the others only tell that you are in it. */
+    isLink?: boolean;
     /** Not needed every day. */
     isClosed?: boolean;
     /** `countOf` says what the number is, for people who do not see it. */

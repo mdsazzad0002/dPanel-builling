@@ -24,20 +24,14 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { settingPages } from '@/lib/settingPages';
 import { dashboard, home } from '@/routes';
-import { edit as loginSettings } from '@/routes/admin/login-settings';
-import { edit as automation } from '@/routes/admin/automation';
-import { edit as billingSettings } from '@/routes/admin/billing';
-import { index as currencies } from '@/routes/admin/currencies';
 import { index as coupons } from '@/routes/admin/coupons';
-import { edit as domainSettings } from '@/routes/admin/domain-settings';
 import { index as adminDomains } from '@/routes/admin/domains';
-import { index as emails } from '@/routes/admin/emails';
 import { index as adminInvoices } from '@/routes/admin/invoices';
 import { index as plans } from '@/routes/admin/plans';
 import { index as servers } from '@/routes/admin/servers';
 import { index as adminServices } from '@/routes/admin/services';
-import { edit as systemSettings } from '@/routes/admin/settings';
 import { index as tlds } from '@/routes/admin/tlds';
 import { index as domains, search as findDomain } from '@/routes/domains';
 import { index as invoices } from '@/routes/invoices';
@@ -87,28 +81,19 @@ const adminSections = computed<NavSection[]>(() => [
         ],
     },
     {
-        title: 'System',
+        title: 'Servers',
         icon: Server,
-        items: [
-            { title: 'Servers', href: servers() },
-            { title: 'Automation', href: automation() },
-            { title: 'Emails', href: emails() },
-        ],
+        isLink: true,
+        items: [{ title: 'Servers', href: servers() }],
     },
     {
         title: 'Settings',
         icon: Settings,
-        isClosed: true,
-        items: [
-            { title: 'System settings', href: systemSettings() },
-            { title: 'Login & verification', href: loginSettings() },
-            { title: 'Currencies', href: currencies() },
-            { title: 'Payment settings', href: billingSettings() },
-            { title: 'Domain settings', href: domainSettings() },
-        ],
+        isLink: true,
+        items: settingPages,
     },
     {
-        title: 'My own',
+        title: 'My account',
         icon: UserRound,
         isClosed: true,
         items: [

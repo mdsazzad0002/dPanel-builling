@@ -31,7 +31,7 @@ const props = defineProps<{
 }>();
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Emails', href: index() }] },
+    layout: { breadcrumbs: [{ title: 'Settings', href: index() }] },
 });
 
 const page = usePage();
@@ -109,21 +109,25 @@ const submit = () =>
 <template>
     <Head :title="`Email: ${template.label}`" />
 
-    <div class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div class="space-y-6">
         <Link
             :href="index()"
-            class="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+            class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
             <ArrowLeft class="size-4" aria-hidden="true" />
             All emails
         </Link>
         <Heading
+            variant="small"
             :title="template.label"
             description="A paragraph with a placeholder that has no value, such as a reason that was not given, is left out."
         />
 
         <div class="grid gap-6 lg:grid-cols-2">
-            <form class="min-w-0 space-y-5" @submit.prevent="submit">
+            <form
+                class="min-w-0 space-y-5 self-start rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
+                @submit.prevent="submit"
+            >
                 <div class="grid gap-2">
                     <Label for="subject">Subject</Label>
                     <Input

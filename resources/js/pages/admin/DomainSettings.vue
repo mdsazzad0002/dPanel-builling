@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
-import { Hand, PlugZap } from '@lucide/vue';
-import Heading from '@/components/Heading.vue';
+import FormSection from '@/components/admin/FormSection.vue';
+import SettingCard from '@/components/admin/SettingCard.vue';
+import StatusPill from '@/components/StatusPill.vue';
 import InputError from '@/components/InputError.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,24 +34,22 @@ defineProps<{
 }>();
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Domain settings', href: edit() }] },
+    layout: { breadcrumbs: [{ title: 'Settings', href: edit() }] },
 });
 </script>
 
 <template>
     <Head title="Domain settings" />
 
-    <div class="max-w-2xl space-y-10 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <section>
-            <Heading
+    <div class="space-y-6">
+        <Form
+            v-bind="update.form()"
+            :options="{ preserveScroll: true }"
+            v-slot="{ errors, processing }"
+        >
+            <FormSection
                 title="Nameservers"
-                description="New domains get these, unless the customer enters their own"
-            />
-            <Form
-                v-bind="update.form()"
-                class="space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
-                :options="{ preserveScroll: true }"
-                v-slot="{ errors, processing }"
+                description="New domains get these, unless the customer enters their own."
             >
                 <div class="grid gap-2">
                     <Label for="nameservers">Your nameservers</Label>
@@ -73,64 +71,43 @@ defineOptions({
                     </p>
                     <InputError :message="errors.nameservers" />
                 </div>
-                <Button type="submit" :disabled="processing">Save</Button>
-            </Form>
-        </section>
-
-        <section>
-            <Heading
-                title="Registrars"
-                description="Where domains are registered. You choose one for each ending under Domain prices."
-            />
-            <div class="space-y-6">
-                <article
+                <div class="flex justify-end">
+                    <Button type="submit" :disabled="processing">Save</Button>
+                </div>
+            </FormSection>
+        </Form>
+        <FormSection
+            title="Registrars"
+            description="Where domains are registered. You choose one for each ending under Domain prices."
+        >
+            <div class="space-y-3">
+                <SettingCard
                     v-for="item in registrars"
                     :key="item.key"
-                    class="rounded-2xl border bg-card shadow-sm"
+                    :title="item.name"
+                    :description="
+                        item.is_automatic
+                            ? 'Paid orders are registered by themselves.'
+                            : 'Your staff register each paid order at any registrar, and mark it as done.'
+                    "
                 >
+                    <template #status>
+                        <StatusPill v-if="!item.is_enabled" tone="gray"
+                            >Off</StatusPill
+                        >
+                        <StatusPill
+                            v-else-if="item.is_automatic && item.is_sandbox"
+                            tone="amber"
+                            >Test mode</StatusPill
+                        >
+                        <StatusPill v-else tone="green">On</StatusPill>
+                    </template>
                     <Form
                         v-bind="saveRegistrar.form(item.key)"
-                        class="space-y-5 p-4 sm:p-6"
+                        class="space-y-5"
                         :options="{ preserveScroll: true }"
                         v-slot="{ errors, processing }"
                     >
-                        <div class="flex items-start gap-3">
-                            <span
-                                class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                            >
-                                <component
-                                    :is="item.is_automatic ? PlugZap : Hand"
-                                    class="size-5"
-                                    aria-hidden="true"
-                                />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <h3 class="font-medium">{{ item.name }}</h3>
-                                    <Badge
-                                        v-if="!item.is_enabled"
-                                        variant="outline"
-                                        >Off</Badge
-                                    >
-                                    <Badge
-                                        v-else-if="
-                                            item.is_automatic && item.is_sandbox
-                                        "
-                                        variant="destructive"
-                                        >Test mode</Badge
-                                    >
-                                    <Badge v-else>On</Badge>
-                                </div>
-                                <p class="mt-0.5 text-sm text-muted-foreground">
-                                    {{
-                                        item.is_automatic
-                                            ? 'Paid orders are registered by themselves.'
-                                            : 'Your staff register each paid order at any registrar, and mark it as done.'
-                                    }}
-                                </p>
-                            </div>
-                        </div>
-
                         <div
                             v-for="field in item.fields"
                             :key="field.name"
@@ -190,15 +167,16 @@ defineOptions({
                                 Sell domains with it
                             </label>
                         </div>
-                        <Button type="submit" :disabled="processing"
-                            >Save</Button
-                        >
+                        <div class="flex justify-end">
+                            <Button type="submit" :disabled="processing"
+                                >Save</Button
+                            >
+                        </div>
                     </Form>
-
                     <Form
                         v-if="item.is_automatic"
                         v-bind="test.form(item.key)"
-                        class="rounded-b-xl border-t bg-muted/30 p-4 sm:px-6"
+                        class="mt-5 border-t pt-4"
                         :options="{ preserveScroll: true }"
                         v-slot="{ errors, processing }"
                     >
@@ -226,8 +204,8 @@ defineOptions({
                             :message="errors.test"
                         />
                     </Form>
-                </article>
+                </SettingCard>
             </div>
-        </section>
+        </FormSection>
     </div>
 </template>

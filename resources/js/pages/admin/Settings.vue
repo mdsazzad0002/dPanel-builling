@@ -2,7 +2,7 @@
 import { Form, Head, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import SettingController from '@/actions/App/Http/Controllers/Admin/SettingController';
-import Heading from '@/components/Heading.vue';
+import FormSection from '@/components/admin/FormSection.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,7 +21,7 @@ const props = defineProps<{
 }>();
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'System settings', href: edit() }] },
+    layout: { breadcrumbs: [{ title: 'Settings', href: edit() }] },
 });
 
 const page = usePage();
@@ -31,17 +31,15 @@ const color = ref(props.settings.primary_color ?? '');
 <template>
     <Head title="System settings" />
 
-    <div class="max-w-2xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <Heading
-            title="System settings"
-            description="Your company, your brand and where alerts go"
-        />
-
-        <Form
-            v-bind="SettingController.update.form()"
-            class="space-y-6"
-            :reset-on-success="['logo', 'remove_logo']"
-            v-slot="{ errors, processing }"
+    <Form
+        v-bind="SettingController.update.form()"
+        class="space-y-6"
+        :reset-on-success="['logo', 'remove_logo']"
+        v-slot="{ errors, processing }"
+    >
+        <FormSection
+            title="Company"
+            description="The name is on the store, on invoices and in emails."
         >
             <div class="grid gap-2">
                 <Label for="company_name">Company name</Label>
@@ -53,7 +51,6 @@ const color = ref(props.settings.primary_color ?? '');
                 />
                 <InputError :message="errors.company_name" />
             </div>
-
             <div class="grid gap-2">
                 <Label for="tagline">Headline of the store</Label>
                 <Input
@@ -65,7 +62,11 @@ const color = ref(props.settings.primary_color ?? '');
                 />
                 <InputError :message="errors.tagline" />
             </div>
-
+        </FormSection>
+        <FormSection
+            title="Brand"
+            description="Your logo and colour, in the store and in this panel."
+        >
             <div class="grid gap-2">
                 <Label for="logo">Logo</Label>
                 <img
@@ -97,7 +98,6 @@ const color = ref(props.settings.primary_color ?? '');
                 </label>
                 <InputError :message="errors.logo" />
             </div>
-
             <div class="grid gap-2">
                 <Label for="primary_color">Brand colour</Label>
                 <div class="flex items-center gap-2">
@@ -127,7 +127,35 @@ const color = ref(props.settings.primary_color ?? '');
                 </div>
                 <InputError :message="errors.primary_color" />
             </div>
-
+        </FormSection>
+        <FormSection
+            title="Contact"
+            description="Support shows at the top and bottom of the store."
+        >
+            <div class="grid gap-5 sm:grid-cols-2">
+                <div class="grid gap-2">
+                    <Label for="support_email">Support email (optional)</Label>
+                    <Input
+                        id="support_email"
+                        name="support_email"
+                        type="email"
+                        :default-value="settings.support_email ?? undefined"
+                        maxlength="255"
+                    />
+                    <InputError :message="errors.support_email" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="support_phone">Support phone (optional)</Label>
+                    <Input
+                        id="support_phone"
+                        name="support_phone"
+                        type="tel"
+                        :default-value="settings.support_phone ?? undefined"
+                        maxlength="30"
+                    />
+                    <InputError :message="errors.support_phone" />
+                </div>
+            </div>
             <div class="grid gap-2">
                 <Label for="alert_email">Server alerts go to</Label>
                 <Input
@@ -139,35 +167,9 @@ const color = ref(props.settings.primary_color ?? '');
                 />
                 <InputError :message="errors.alert_email" />
             </div>
-
-            <div class="grid gap-2">
-                <Label for="support_email">Support email (optional)</Label>
-                <Input
-                    id="support_email"
-                    name="support_email"
-                    type="email"
-                    :default-value="settings.support_email ?? undefined"
-                    maxlength="255"
-                />
-                <InputError :message="errors.support_email" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="support_phone">Support phone (optional)</Label>
-                <Input
-                    id="support_phone"
-                    name="support_phone"
-                    type="tel"
-                    :default-value="settings.support_phone ?? undefined"
-                    maxlength="30"
-                />
-                <p class="text-sm text-muted-foreground">
-                    Both show at the top and bottom of the store.
-                </p>
-                <InputError :message="errors.support_phone" />
-            </div>
-
+        </FormSection>
+        <div class="flex justify-end">
             <Button type="submit" :disabled="processing">Save</Button>
-        </Form>
-    </div>
+        </div>
+    </Form>
 </template>

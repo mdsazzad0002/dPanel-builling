@@ -2,6 +2,7 @@
 import { Form, Head, Link, usePage } from '@inertiajs/vue3';
 import { RotateCcw, TriangleAlert } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import PageHeader from '@/components/admin/PageHeader.vue';
 import InputError from '@/components/InputError.vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
 import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
@@ -98,8 +99,7 @@ const onOpenChange = (open: boolean) => {
     }
 };
 
-const details = computed(() => [
-    { label: 'Package', value: props.service.package_slug },
+const billingDetails = computed(() => [
     {
         label: 'Price, without tax',
         value: `${formatMoney(props.service.amount, props.service.currency)}, ${cycleLabels[props.service.cycle]}`,
@@ -107,6 +107,9 @@ const details = computed(() => [
     { label: 'Ordered', value: formatDate(props.service.created_at) },
     { label: 'Active since', value: formatDate(props.service.activated_at) },
     { label: 'Next due', value: formatDate(props.service.next_due_at) },
+]);
+const accountDetails = computed(() => [
+    { label: 'Package', value: props.service.package_slug },
     { label: 'External ID', value: props.service.external_id },
     { label: 'dPanel user ID', value: props.service.panel_user_id ?? '–' },
 ]);
@@ -131,53 +134,47 @@ const textLink =
 <template>
     <Head :title="`${service.plan_name}, ${customer.name}`" />
 
-    <div class="max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <header class="flex flex-wrap items-start justify-between gap-4">
-            <div class="min-w-0 space-y-1">
-                <div class="flex flex-wrap items-center gap-3">
-                    <h1
-                        class="text-xl font-semibold tracking-tight wrap-anywhere"
-                    >
-                        {{ service.plan_name }}
-                    </h1>
-                    <ServiceStatusBadge :status="service.status" />
-                </div>
-                <p class="text-sm wrap-anywhere text-muted-foreground">
-                    {{ customer.name }}, {{ customer.email }}
-                </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <Form
-                    v-if="can.restore"
-                    v-bind="restore.form(service.id)"
-                    v-slot="{ processing }"
-                >
-                    <Button type="submit" :disabled="processing">
-                        <Spinner v-if="processing" />
-                        Restore
-                    </Button>
-                </Form>
-                <Button
-                    v-if="can.change_plan"
-                    variant="outline"
-                    @click="dialog = 'plan'"
-                    >Change plan</Button
-                >
-                <Button
-                    v-if="can.suspend"
-                    variant="outline"
-                    @click="dialog = 'suspend'"
-                    >Suspend</Button
-                >
-                <Button
-                    v-if="can.terminate"
-                    variant="outline"
-                    class="text-destructive hover:text-destructive dark:text-red-400"
-                    @click="dialog = 'terminate'"
-                    >Terminate</Button
-                >
-            </div>
-        </header>
+    <div
+        class="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+    >
+        <PageHeader
+            :title="service.plan_name"
+            :description="`${customer.name}, ${customer.email}`"
+        >
+            <template #status
+                ><ServiceStatusBadge :status="service.status"
+            /></template>
+
+            <Form
+                v-if="can.restore"
+                v-bind="restore.form(service.id)"
+                v-slot="{ processing }"
+            >
+                <Button type="submit" :disabled="processing">
+                    <Spinner v-if="processing" />
+                    Restore
+                </Button>
+            </Form>
+            <Button
+                v-if="can.change_plan"
+                variant="outline"
+                @click="dialog = 'plan'"
+                >Change plan</Button
+            >
+            <Button
+                v-if="can.suspend"
+                variant="outline"
+                @click="dialog = 'suspend'"
+                >Suspend</Button
+            >
+            <Button
+                v-if="can.terminate"
+                variant="outline"
+                class="text-destructive hover:text-destructive dark:text-red-400"
+                @click="dialog = 'terminate'"
+                >Terminate</Button
+            >
+        </PageHeader>
         <InputError role="alert" :message="page.props.errors.service" />
 
         <section
@@ -247,7 +244,28 @@ const textLink =
                     <section
                         class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
                     >
-                        <h2 class="mb-4 font-medium">Details</h2>
+                        <h2 class="mb-4 font-medium">Billing</h2>
+                        <dl class="space-y-3 text-sm">
+                            <div
+                                v-for="item in billingDetails"
+                                :key="item.label"
+                                class="flex justify-between gap-6"
+                            >
+                                <dt class="shrink-0 text-muted-foreground">
+                                    {{ item.label }}
+                                </dt>
+                                <dd
+                                    class="text-right wrap-anywhere tabular-nums"
+                                >
+                                    {{ item.value }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <section
+                        class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
+                    >
+                        <h2 class="mb-4 font-medium">Account</h2>
                         <dl class="space-y-3 text-sm">
                             <template v-if="vps">
                                 <div
@@ -293,7 +311,7 @@ const textLink =
                                 </dd>
                             </div>
                             <div
-                                v-for="item in details"
+                                v-for="item in accountDetails"
                                 :key="item.label"
                                 class="flex justify-between gap-6"
                             >

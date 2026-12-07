@@ -50,7 +50,7 @@ const filters = [
 <template>
     <Head title="Domains" />
 
-    <div class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div class="flex flex-wrap items-start justify-between gap-x-4">
             <Heading title="Domains" description="Your domain names" />
             <Button v-if="counts['']" class="mb-8" as-child>

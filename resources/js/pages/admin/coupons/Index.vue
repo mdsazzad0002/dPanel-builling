@@ -2,7 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { Plus } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
-import { Badge } from '@/components/ui/badge';
+import StatusPill from '@/components/StatusPill.vue';
 import { Button } from '@/components/ui/button';
 import { openRow } from '@/composables/useListQuery';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -31,8 +31,8 @@ defineOptions({
 <template>
     <Head title="Coupons" />
 
-    <div class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div class="flex items-start justify-between gap-4">
             <Heading
                 title="Coupons"
                 description="Discounts on the first invoice of an order"
@@ -94,15 +94,13 @@ defineOptions({
                         </td>
                         <td class="p-3">{{ formatDate(coupon.expires_at) }}</td>
                         <td class="p-3">
-                            <Badge v-if="!coupon.is_active" variant="outline"
-                                >Off</Badge
+                            <StatusPill v-if="!coupon.is_active" tone="gray"
+                                >Off</StatusPill
                             >
-                            <Badge
-                                v-else-if="coupon.is_expired"
-                                variant="outline"
-                                >Expired</Badge
+                            <StatusPill v-else-if="coupon.is_expired" tone="red"
+                                >Expired</StatusPill
                             >
-                            <Badge v-else>Active</Badge>
+                            <StatusPill v-else tone="green">Active</StatusPill>
                         </td>
                     </tr>
                 </tbody>

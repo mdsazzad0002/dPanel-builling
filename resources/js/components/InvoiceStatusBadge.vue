@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Badge } from '@/components/ui/badge';
+import StatusPill from '@/components/StatusPill.vue';
 import type { InvoiceRow } from '@/types/billing';
 
 const props = defineProps<{
@@ -16,10 +16,12 @@ const isOverdue = computed(
 </script>
 
 <template>
-    <Badge v-if="isOverdue" variant="destructive">Overdue</Badge>
-    <Badge v-else-if="invoice.status === 'unpaid'" variant="secondary"
-        >Unpaid</Badge
+    <StatusPill v-if="isOverdue" tone="red">Overdue</StatusPill>
+    <StatusPill v-else-if="invoice.status === 'unpaid'" tone="amber"
+        >Unpaid</StatusPill
     >
-    <Badge v-else-if="invoice.status === 'paid'">Paid</Badge>
-    <Badge v-else variant="outline">Cancelled</Badge>
+    <StatusPill v-else-if="invoice.status === 'paid'" tone="green"
+        >Paid</StatusPill
+    >
+    <StatusPill v-else tone="gray">Cancelled</StatusPill>
 </template>

@@ -4,6 +4,7 @@ import { Cpu, Server as ServerIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ServerController from '@/actions/App/Http/Controllers/Admin/ServerController';
 import Heading from '@/components/Heading.vue';
+import FormSection from '@/components/admin/FormSection.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -63,7 +64,7 @@ const textarea =
 <template>
     <Head :title="title" />
 
-    <div class="max-w-2xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <Heading
             :title="title"
             :description="
@@ -72,120 +73,191 @@ const textarea =
                     : `On the dPanel server, run integrations/whmcs/configure.sh with --allowed-domain ${hostname} and the IP address of this billing server.`
             "
         />
-
         <Form
             v-bind="action"
             class="space-y-6"
             :reset-on-error="['secret', 'api_token']"
             v-slot="{ errors, processing }"
         >
-            <fieldset v-if="!server" class="grid gap-2">
-                <legend class="mb-2 text-sm font-medium">Kind of server</legend>
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <label
-                        v-for="item in types"
-                        :key="item.value"
-                        class="flex cursor-pointer items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-colors has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-4 has-focus-visible:ring-ring/20"
-                    >
-                        <input
-                            v-model="type"
-                            type="radio"
-                            name="type"
-                            :value="item.value"
-                            class="sr-only"
-                        />
-                        <span
-                            class="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"
+            <FormSection
+                title="Server"
+                description="Where it is, and how much may be on it."
+            >
+                <fieldset v-if="!server" class="grid gap-2">
+                    <legend class="mb-2 text-sm font-medium">
+                        Kind of server
+                    </legend>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label
+                            v-for="item in types"
+                            :key="item.value"
+                            class="flex cursor-pointer items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-colors has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-4 has-focus-visible:ring-ring/20"
                         >
-                            <component
-                                :is="typeIcons[item.value]"
-                                class="size-5"
-                                aria-hidden="true"
+                            <input
+                                v-model="type"
+                                type="radio"
+                                name="type"
+                                :value="item.value"
+                                class="sr-only"
                             />
-                        </span>
-                        <span>
-                            <span class="block font-semibold">{{
-                                item.label
-                            }}</span>
-                            <span class="text-sm text-muted-foreground">{{
-                                typeHelp[item.value]
-                            }}</span>
-                        </span>
-                    </label>
+                            <span
+                                class="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                            >
+                                <component
+                                    :is="typeIcons[item.value]"
+                                    class="size-5"
+                                    aria-hidden="true"
+                                />
+                            </span>
+                            <span>
+                                <span class="block font-semibold">{{
+                                    item.label
+                                }}</span>
+                                <span class="text-sm text-muted-foreground">{{
+                                    typeHelp[item.value]
+                                }}</span>
+                            </span>
+                        </label>
+                    </div>
+                    <InputError :message="errors.type" />
+                </fieldset>
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div class="grid content-start gap-2">
+                        <Label for="name">Name</Label>
+                        <Input
+                            id="name"
+                            name="name"
+                            :default-value="server?.name"
+                            required
+                            placeholder="Dhaka 1"
+                        />
+                        <InputError :message="errors.name" />
+                    </div>
+                    <div class="grid content-start gap-2">
+                        <Label for="max_accounts">{{
+                            isProxmox
+                                ? 'Most virtual servers (optional)'
+                                : 'Most accounts (optional)'
+                        }}</Label>
+                        <Input
+                            id="max_accounts"
+                            name="max_accounts"
+                            type="number"
+                            min="1"
+                            :default-value="server?.max_accounts ?? undefined"
+                        />
+                        <InputError :message="errors.max_accounts" />
+                    </div>
                 </div>
-                <InputError :message="errors.type" />
-            </fieldset>
-
-            <div class="grid gap-2">
-                <Label for="name">Name</Label>
-                <Input
-                    id="name"
-                    name="name"
-                    :default-value="server?.name"
-                    required
-                    placeholder="Dhaka 1"
-                />
-                <InputError :message="errors.name" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="url">{{
-                    isProxmox ? 'Proxmox address' : 'Panel address'
-                }}</Label>
-                <Input
-                    id="url"
-                    name="url"
-                    type="url"
-                    :default-value="server?.url"
-                    required
-                    :placeholder="exampleUrl[type]"
-                />
-                <InputError :message="errors.url" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="client_id">{{
-                    isProxmox ? 'API token ID' : 'Client ID'
-                }}</Label>
-                <Input
-                    id="client_id"
-                    name="client_id"
-                    :default-value="server?.client_id"
-                    required
-                    autocomplete="off"
-                    :placeholder="isProxmox ? 'billing@pve!vps' : ''"
-                />
-                <p class="text-sm text-muted-foreground">
-                    {{
-                        isProxmox
-                            ? 'Datacenter → Permissions → API Tokens. The user needs PVEVMAdmin on /vms, PVEDatastoreUser on the storage and Sys.Audit on the node.'
-                            : 'WHMCS_API_CLIENT_ID on the dPanel server.'
-                    }}
-                </p>
-                <InputError :message="errors.client_id" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="secret">{{
-                    isProxmox ? 'API token secret' : 'Secret'
-                }}</Label>
-                <Input
-                    id="secret"
-                    name="secret"
-                    type="password"
-                    :required="!server"
-                    autocomplete="new-password"
-                    :placeholder="
-                        server ? 'Leave empty to keep the current one' : ''
-                    "
-                />
-                <p v-if="!isProxmox" class="text-sm text-muted-foreground">
-                    WHMCS_API_SECRET on the dPanel server.
-                </p>
-                <InputError :message="errors.secret" />
-            </div>
-
-            <template v-if="isProxmox">
+                <div class="grid content-start gap-2">
+                    <Label for="url">{{
+                        isProxmox ? 'Proxmox address' : 'Panel address'
+                    }}</Label>
+                    <Input
+                        id="url"
+                        name="url"
+                        type="url"
+                        :default-value="server?.url"
+                        required
+                        :placeholder="exampleUrl[type]"
+                    />
+                    <InputError :message="errors.url" />
+                </div>
+            </FormSection>
+            <FormSection
+                title="Connection"
+                description="How this panel logs in to it."
+            >
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div class="grid content-start gap-2">
+                        <Label for="client_id">{{
+                            isProxmox ? 'API token ID' : 'Client ID'
+                        }}</Label>
+                        <Input
+                            id="client_id"
+                            name="client_id"
+                            :default-value="server?.client_id"
+                            required
+                            autocomplete="off"
+                            :placeholder="isProxmox ? 'billing@pve!vps' : ''"
+                        />
+                        <p class="text-sm text-muted-foreground">
+                            {{
+                                isProxmox
+                                    ? 'Datacenter → Permissions → API Tokens. The user needs PVEVMAdmin on /vms, PVEDatastoreUser on the storage and Sys.Audit on the node.'
+                                    : 'WHMCS_API_CLIENT_ID on the dPanel server.'
+                            }}
+                        </p>
+                        <InputError :message="errors.client_id" />
+                    </div>
+                    <div class="grid content-start gap-2">
+                        <Label for="secret">{{
+                            isProxmox ? 'API token secret' : 'Secret'
+                        }}</Label>
+                        <Input
+                            id="secret"
+                            name="secret"
+                            type="password"
+                            :required="!server"
+                            autocomplete="new-password"
+                            :placeholder="
+                                server
+                                    ? 'Leave empty to keep the current one'
+                                    : ''
+                            "
+                        />
+                        <p
+                            v-if="!isProxmox"
+                            class="text-sm text-muted-foreground"
+                        >
+                            WHMCS_API_SECRET on the dPanel server.
+                        </p>
+                        <InputError :message="errors.secret" />
+                    </div>
+                </div>
+                <div v-if="!isProxmox" class="grid gap-2">
+                    <Label for="api_token">API token (optional)</Label>
+                    <Input
+                        id="api_token"
+                        name="api_token"
+                        type="password"
+                        autocomplete="new-password"
+                        :placeholder="
+                            server?.has_api_token
+                                ? 'Leave empty to keep the current one'
+                                : 'dp-api-…'
+                        "
+                    />
+                    <p class="text-sm text-muted-foreground">
+                        Needs the health:read scope to show CPU, memory, disk
+                        and services.
+                    </p>
+                    <InputError :message="errors.api_token" />
+                </div>
+                <div class="space-y-2">
+                    <Label class="flex items-center gap-2" for="verify_tls">
+                        <Checkbox
+                            :key="type"
+                            id="verify_tls"
+                            name="verify_tls"
+                            :default-value="server?.verify_tls ?? !isProxmox"
+                        />
+                        Verify the TLS certificate
+                    </Label>
+                    <p class="text-sm text-muted-foreground">
+                        {{
+                            isProxmox
+                                ? 'Proxmox comes with a self-signed certificate. Leave this off unless you installed a real one.'
+                                : 'Turn verification off only for a self-signed certificate on a network you trust.'
+                        }}
+                    </p>
+                </div>
+            </FormSection>
+            <FormSection
+                v-if="isProxmox"
+                title="Virtual servers"
+                description="What new ones are made from."
+            >
                 <div class="grid gap-4 sm:grid-cols-3">
                     <div class="grid gap-2">
                         <Label for="node">Node</Label>
@@ -255,45 +327,11 @@ const textarea =
                     />
                     <InputError :message="errors.nameservers" />
                 </div>
-            </template>
-
-            <div v-else class="grid gap-2">
-                <Label for="api_token">API token (optional)</Label>
-                <Input
-                    id="api_token"
-                    name="api_token"
-                    type="password"
-                    autocomplete="new-password"
-                    :placeholder="
-                        server?.has_api_token
-                            ? 'Leave empty to keep the current one'
-                            : 'dp-api-…'
-                    "
-                />
-                <p class="text-sm text-muted-foreground">
-                    Needs the health:read scope to show CPU, memory, disk and
-                    services.
-                </p>
-                <InputError :message="errors.api_token" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="max_accounts">{{
-                    isProxmox
-                        ? 'Most virtual servers (optional)'
-                        : 'Most accounts (optional)'
-                }}</Label>
-                <Input
-                    id="max_accounts"
-                    name="max_accounts"
-                    type="number"
-                    min="1"
-                    :default-value="server?.max_accounts ?? undefined"
-                />
-                <InputError :message="errors.max_accounts" />
-            </div>
-
-            <div class="space-y-3">
+            </FormSection>
+            <FormSection
+                title="Monitoring"
+                description="You get an email when it goes down."
+            >
                 <Label class="flex items-center gap-2" for="is_active">
                     <Checkbox
                         id="is_active"
@@ -302,33 +340,16 @@ const textarea =
                     />
                     Check this server every 5 minutes
                 </Label>
-                <Label class="flex items-center gap-2" for="verify_tls">
-                    <Checkbox
-                        :key="type"
-                        id="verify_tls"
-                        name="verify_tls"
-                        :default-value="server?.verify_tls ?? !isProxmox"
-                    />
-                    Verify the TLS certificate
-                </Label>
-                <p class="text-sm text-muted-foreground">
-                    {{
-                        isProxmox
-                            ? 'Proxmox comes with a self-signed certificate. Leave this off unless you installed a real one.'
-                            : 'Turn verification off only for a self-signed certificate on a network you trust.'
-                    }}
-                </p>
-            </div>
-
-            <div class="flex gap-2">
+            </FormSection>
+            <div class="flex justify-end gap-2">
+                <Button variant="outline" as-child
+                    ><Link :href="server ? show(server.id) : index()"
+                        >Cancel</Link
+                    ></Button
+                >
                 <Button type="submit" :disabled="processing">{{
                     processing ? 'Saving and checking…' : 'Save'
                 }}</Button>
-                <Button variant="outline" as-child>
-                    <Link :href="server ? show(server.id) : index()"
-                        >Cancel</Link
-                    >
-                </Button>
             </div>
         </Form>
     </div>

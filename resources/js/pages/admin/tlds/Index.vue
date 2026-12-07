@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ChevronRight, Globe, Plus, TriangleAlert } from '@lucide/vue';
+import { Globe, Plus, TriangleAlert } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import { openRow } from '@/composables/useListQuery';
 import { formatMoney } from '@/lib/format';
 import { edit as domainSettings } from '@/routes/admin/domain-settings';
 import { create, edit, index } from '@/routes/admin/tlds';
@@ -48,13 +49,13 @@ function look(tld: Tld): { label: string; tone: string } {
 <template>
     <Head title="Domain prices" />
 
-    <div class="max-w-5xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <div class="flex flex-wrap items-start justify-between gap-x-4">
+    <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div class="flex items-start justify-between gap-4">
             <Heading
                 title="Domain prices"
                 description="The endings you sell, and what one year costs"
             />
-            <Button v-if="tlds.length" as-child class="mb-8">
+            <Button v-if="tlds.length" as-child>
                 <Link :href="create()"><Plus /> Add ending</Link>
             </Button>
         </div>
@@ -78,109 +79,92 @@ function look(tld: Tld): { label: string; tone: string } {
             </Button>
         </div>
 
-        <ul
+        <div
             v-else
-            class="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm"
+            class="overflow-x-auto rounded-2xl border bg-card shadow-sm"
         >
-            <li
-                v-for="tld in tlds"
-                :key="tld.id"
-                class="relative grid gap-4 p-4 transition-colors focus-within:bg-muted/40 hover:bg-muted/40 sm:p-5 md:grid-cols-[minmax(0,1fr)_24rem_1rem] md:items-center md:gap-6"
-            >
-                <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <Link
-                            :href="edit(tld.id)"
-                            class="rounded-sm text-base font-semibold break-all outline-none after:absolute after:inset-0 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                            >.{{ tld.name }}</Link
-                        >
-                        <span
-                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ring-1 ring-current/20 ring-inset"
-                            :class="look(tld).tone"
+            <table class="w-full text-left text-sm">
+                <thead class="border-b bg-muted/30 text-muted-foreground">
+                    <tr>
+                        <th class="p-3 font-medium">Ending</th>
+                        <th class="p-3 text-right font-medium">Register</th>
+                        <th class="p-3 text-right font-medium">Renew</th>
+                        <th class="p-3 text-right font-medium">Transfer</th>
+                        <th class="hidden p-3 font-medium md:table-cell">
+                            Registrar
+                        </th>
+                        <th class="p-3 font-medium">Store</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="tld in tlds"
+                        :key="tld.id"
+                        class="cursor-pointer border-b transition-colors last:border-0 hover:bg-muted/50"
+                        @click="openRow($event, edit.url(tld.id))"
+                    >
+                        <td class="p-3">
+                            <Link
+                                :href="edit(tld.id)"
+                                class="font-medium whitespace-nowrap underline-offset-4 hover:underline"
+                                >.{{ tld.name }}</Link
+                            >
+                            <span class="block text-xs text-muted-foreground">{{
+                                tld.max_years === 1
+                                    ? '1 year at a time'
+                                    : `Up to ${tld.max_years} years`
+                            }}</span>
+                        </td>
+                        <td
+                            v-for="action in [
+                                'register',
+                                'renew',
+                                'transfer',
+                            ] as const"
+                            :key="action"
+                            class="p-3 text-right whitespace-nowrap tabular-nums"
                         >
                             <span
-                                class="size-1.5 rounded-full bg-current"
-                                aria-hidden="true"
-                            ></span>
-                            {{ look(tld).label }}
-                        </span>
-                    </div>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        {{ tld.registrar }} ·
-                        {{
-                            tld.max_years === 1
-                                ? '1 year at a time'
-                                : `up to ${tld.max_years} years`
-                        }}
-                    </p>
-                    <p
-                        v-if="!tld.registrar_is_on"
-                        class="mt-2 flex items-start gap-1.5 text-sm text-amber-700 dark:text-amber-300"
-                    >
-                        <TriangleAlert
-                            class="mt-0.5 size-4 shrink-0"
-                            aria-hidden="true"
-                        />
-                        <span>
-                            This registrar is switched off.
+                                v-for="price in tld.prices"
+                                :key="price.currency"
+                                class="block"
+                                >{{
+                                    price[action] === null
+                                        ? 'Not sold'
+                                        : formatMoney(
+                                              price[action],
+                                              price.currency,
+                                          )
+                                }}</span
+                            >
+                            <template v-if="!tld.prices.length">–</template>
+                        </td>
+                        <td class="hidden p-3 md:table-cell">
+                            {{ tld.registrar }}
                             <Link
+                                v-if="!tld.registrar_is_on"
                                 :href="domainSettings()"
-                                class="relative z-10 underline underline-offset-4"
-                                >Domain settings</Link
+                                class="mt-0.5 flex items-center gap-1 text-xs text-amber-700 underline-offset-4 hover:underline dark:text-amber-300"
+                                ><TriangleAlert
+                                    class="size-3.5 shrink-0"
+                                    aria-hidden="true"
+                                />Switched off</Link
                             >
-                        </span>
-                    </p>
-                </div>
-
-                <table
-                    v-if="tld.prices.length"
-                    class="w-full table-fixed text-right text-sm tabular-nums"
-                >
-                    <thead class="text-xs text-muted-foreground">
-                        <tr>
-                            <th class="w-12 pb-1">
-                                <span class="sr-only">Currency</span>
-                            </th>
-                            <th class="pb-1 font-normal">Register</th>
-                            <th class="pb-1 font-normal">Renew</th>
-                            <th class="pb-1 font-normal">Transfer</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="price in tld.prices" :key="price.currency">
-                            <th
-                                class="py-0.5 text-left text-xs font-medium text-muted-foreground"
+                        </td>
+                        <td class="p-3">
+                            <span
+                                class="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ring-1 ring-current/20 ring-inset"
+                                :class="look(tld).tone"
+                                ><span
+                                    class="size-1.5 rounded-full bg-current"
+                                    aria-hidden="true"
+                                ></span
+                                >{{ look(tld).label }}</span
                             >
-                                {{ price.currency }}
-                            </th>
-                            <td class="py-0.5 font-medium">
-                                {{
-                                    formatMoney(price.register, price.currency)
-                                }}
-                            </td>
-                            <td class="py-0.5">
-                                {{ formatMoney(price.renew, price.currency) }}
-                            </td>
-                            <td class="py-0.5">
-                                <template v-if="price.transfer !== null">{{
-                                    formatMoney(price.transfer, price.currency)
-                                }}</template>
-                                <span v-else class="text-muted-foreground"
-                                    >Not sold</span
-                                >
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p v-else class="text-sm text-muted-foreground md:text-right">
-                    No prices yet
-                </p>
-
-                <ChevronRight
-                    class="hidden size-4 text-muted-foreground md:block"
-                    aria-hidden="true"
-                />
-            </li>
-        </ul>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 </template>

@@ -29,6 +29,7 @@ const tones = {
         <span>
             <span
                 class="block text-3xl font-bold tracking-tight tabular-nums sm:text-4xl"
+                :class="{ 'text-muted-foreground': !count }"
                 >{{ count }}</span
             >
             <span class="mt-1 block text-sm text-muted-foreground">{{
@@ -38,12 +39,12 @@ const tones = {
         <component
             :is="icon"
             class="size-7 shrink-0 opacity-70 transition group-hover:scale-110 group-hover:opacity-100 sm:size-8"
-            :class="tones[props.tone][1]"
+            :class="count ? tones[props.tone][1] : 'text-muted-foreground'"
             aria-hidden="true"
         />
         <span
             class="absolute inset-x-0 bottom-0 h-1"
-            :class="tones[props.tone][0]"
+            :class="count ? tones[props.tone][0] : 'bg-border'"
             aria-hidden="true"
         />
     </Link>

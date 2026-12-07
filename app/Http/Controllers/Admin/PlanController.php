@@ -20,7 +20,8 @@ class PlanController extends Controller
 {
     public function index(): Response
     {
-        $plans = Plan::query()->with(['prices', 'servers.packages'])->orderBy('sort_order')->orderBy('name')->get();
+        $plans = Plan::query()->with(['prices', 'servers.packages'])->orderBy('sort_order')->orderBy('name')->get()
+            ->sortBy(fn (Plan $plan) => array_search($plan->category, PlanCategory::cases(), true))->values();
 
         return Inertia::render('admin/plans/Index', [
             'plans' => $plans->map(fn (Plan $plan) => [

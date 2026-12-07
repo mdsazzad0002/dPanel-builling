@@ -10,7 +10,7 @@ import {
     PauseCircle,
 } from '@lucide/vue';
 import { computed } from 'vue';
-import Heading from '@/components/Heading.vue';
+import FormSection from '@/components/admin/FormSection.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,7 +35,7 @@ const props = defineProps<{
 }>();
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Automation', href: edit() }] },
+    layout: { breadcrumbs: [{ title: 'Settings', href: edit() }] },
 });
 
 const form = useForm({ ...props.settings });
@@ -64,12 +64,7 @@ const submit = () => form.submit(update(), { preserveScroll: true });
 <template>
     <Head title="Automation" />
 
-    <div class="max-w-3xl space-y-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <Heading
-            title="Automation"
-            description="Renewal invoices, reminders and suspensions happen by themselves, on these days"
-        />
-
+    <div class="space-y-6">
         <div
             class="flex items-start gap-3 rounded-xl border p-4 text-sm shadow-xs"
             :class="
@@ -129,12 +124,12 @@ const submit = () => form.submit(update(), { preserveScroll: true });
         </div>
 
         <form class="space-y-6" @submit.prevent="submit">
-            <section class="rounded-2xl border bg-card shadow-sm">
-                <h2 class="border-b px-5 py-4 font-medium">
-                    When hosting is due
-                </h2>
+            <FormSection
+                title="When hosting is due"
+                description="From the renewal invoice to the end, in this order."
+            >
                 <ol class="divide-y">
-                    <li class="flex gap-4 px-5 py-5">
+                    <li class="flex gap-4 py-5 first:pt-0 last:pb-0">
                         <span
                             class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
                         >
@@ -161,7 +156,7 @@ const submit = () => form.submit(update(), { preserveScroll: true });
                             <InputError :message="form.errors.renew_days" />
                         </div>
                     </li>
-                    <li class="flex gap-4 px-5 py-5">
+                    <li class="flex gap-4 py-5 first:pt-0 last:pb-0">
                         <span
                             class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
                         >
@@ -190,7 +185,7 @@ const submit = () => form.submit(update(), { preserveScroll: true });
                             <InputError :message="form.errors.reminder_days" />
                         </div>
                     </li>
-                    <li class="flex gap-4 px-5 py-5">
+                    <li class="flex gap-4 py-5 first:pt-0 last:pb-0">
                         <span
                             class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-800 dark:text-amber-300"
                         >
@@ -234,7 +229,7 @@ const submit = () => form.submit(update(), { preserveScroll: true });
                             <InputError :message="form.errors.suspend_days" />
                         </div>
                     </li>
-                    <li class="flex gap-4 px-5 py-5">
+                    <li class="flex gap-4 py-5 first:pt-0 last:pb-0">
                         <span
                             class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-destructive/10 text-destructive"
                         >
@@ -266,11 +261,9 @@ const submit = () => form.submit(update(), { preserveScroll: true });
                         </div>
                     </li>
                 </ol>
-            </section>
-
-            <section class="rounded-2xl border bg-card shadow-sm">
-                <h2 class="border-b px-5 py-4 font-medium">Domains</h2>
-                <div class="flex gap-4 px-5 py-5">
+            </FormSection>
+            <FormSection title="Domains" description="Renewal of domains.">
+                <div class="flex gap-4">
                     <span
                         class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
                     >
@@ -299,15 +292,14 @@ const submit = () => form.submit(update(), { preserveScroll: true });
                         <InputError :message="form.errors.domain_renew_days" />
                     </div>
                 </div>
-            </section>
-
-            <div class="flex flex-wrap items-center gap-4">
-                <Button :disabled="form.processing">Save</Button>
+            </FormSection>
+            <div class="flex flex-wrap items-center justify-between gap-4">
                 <Link
                     :href="emails()"
                     class="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                     >Change the words of the emails</Link
                 >
+                <Button :disabled="form.processing">Save</Button>
             </div>
         </form>
     </div>

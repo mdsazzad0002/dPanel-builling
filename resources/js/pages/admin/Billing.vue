@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
-import Heading from '@/components/Heading.vue';
+import FormSection from '@/components/admin/FormSection.vue';
+import SettingCard from '@/components/admin/SettingCard.vue';
+import StatusPill from '@/components/StatusPill.vue';
 import InputError from '@/components/InputError.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,7 +38,7 @@ defineProps<{
 }>();
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Payment settings', href: edit() }] },
+    layout: { breadcrumbs: [{ title: 'Settings', href: edit() }] },
 });
 
 const area =
@@ -47,16 +48,15 @@ const area =
 <template>
     <Head title="Payment settings" />
 
-    <div class="max-w-2xl space-y-10 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <section>
-            <Heading
+    <div class="space-y-6">
+        <Form
+            v-bind="update.form()"
+            :options="{ preserveScroll: true }"
+            v-slot="{ errors, processing }"
+        >
+            <FormSection
                 title="Invoices"
-                description="Changes count for new invoices; old ones stay as they are"
-            />
-            <Form
-                v-bind="update.form()"
-                class="space-y-6"
-                v-slot="{ errors, processing }"
+                description="Changes count for new invoices; old ones stay as they are."
             >
                 <div class="grid gap-2">
                     <Label for="company_address">Your address</Label>
@@ -70,7 +70,7 @@ const area =
                     ></textarea>
                     <InputError :message="errors.company_address" />
                 </div>
-                <div class="grid gap-4 sm:grid-cols-2">
+                <div class="grid gap-5 sm:grid-cols-2">
                     <div class="grid content-start gap-2">
                         <Label for="company_tax_number"
                             >Your tax number (optional)</Label
@@ -134,134 +134,151 @@ const area =
                         <InputError :message="errors.tax_rate" />
                     </div>
                 </div>
-                <Button type="submit" :disabled="processing">Save</Button>
-            </Form>
-        </section>
-
-        <section>
-            <Heading
-                title="Ways to pay"
-                description="Choose which currencies each one takes. Customers see the ones that take the currency of their invoice."
-            />
-            <div class="space-y-6">
-                <Form
+                <div class="flex justify-end">
+                    <Button type="submit" :disabled="processing">Save</Button>
+                </div>
+            </FormSection>
+        </Form>
+        <FormSection
+            title="Ways to pay"
+            description="Customers see the ones that take the currency of their invoice."
+        >
+            <div class="space-y-3">
+                <SettingCard
                     v-for="item in gateways"
                     :key="item.key"
-                    v-bind="saveGateway.form(item.key)"
-                    class="space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
-                    :options="{ preserveScroll: true }"
-                    v-slot="{ errors, processing }"
+                    :title="item.name"
+                    :description="
+                        item.currencies.length
+                            ? `Takes ${item.currencies.join(', ')}`
+                            : 'Takes no currency yet'
+                    "
                 >
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h3 class="font-medium">{{ item.name }}</h3>
-                        <Badge v-if="!item.is_enabled" variant="outline"
-                            >Off</Badge
+                    <template #status>
+                        <StatusPill v-if="!item.is_enabled" tone="gray"
+                            >Off</StatusPill
                         >
-                        <Badge
+                        <StatusPill
                             v-else-if="item.is_online && item.is_sandbox"
-                            variant="destructive"
-                            >Test mode</Badge
+                            tone="amber"
+                            >Test mode</StatusPill
                         >
-                        <Badge v-else>On</Badge>
-                    </div>
-
-                    <div
-                        v-for="field in item.fields"
-                        :key="field.name"
-                        class="grid gap-2"
+                        <StatusPill v-else tone="green">On</StatusPill>
+                    </template>
+                    <Form
+                        v-bind="saveGateway.form(item.key)"
+                        class="space-y-5"
+                        :options="{ preserveScroll: true }"
+                        v-slot="{ errors, processing }"
                     >
-                        <Label :for="`${item.key}-${field.name}`">{{
-                            field.label
-                        }}</Label>
-                        <textarea
-                            v-if="field.type === 'textarea'"
-                            :id="`${item.key}-${field.name}`"
-                            :name="`config[${field.name}]`"
-                            rows="4"
-                            maxlength="2000"
-                            :class="area"
-                            :value="field.value"
-                        ></textarea>
-                        <Input
-                            v-else
-                            :id="`${item.key}-${field.name}`"
-                            :name="`config[${field.name}]`"
-                            :type="
-                                field.type === 'secret' ? 'password' : 'text'
-                            "
-                            :default-value="field.value"
-                            :placeholder="
-                                field.type === 'secret' && field.is_set
-                                    ? 'Saved. Leave empty to keep it.'
-                                    : undefined
-                            "
-                            autocomplete="off"
-                        />
-                        <InputError :message="errors[`config.${field.name}`]" />
-                    </div>
-
-                    <fieldset class="flex flex-wrap gap-4 text-sm">
-                        <legend class="mb-2 font-medium">
-                            Currencies it takes
-                        </legend>
-                        <p
-                            v-if="!item.all_currencies.length"
-                            class="text-destructive"
+                        <div
+                            v-for="field in item.fields"
+                            :key="field.name"
+                            class="grid gap-2"
                         >
-                            It cannot take any currency of your shop.
+                            <Label :for="`${item.key}-${field.name}`">{{
+                                field.label
+                            }}</Label>
+                            <textarea
+                                v-if="field.type === 'textarea'"
+                                :id="`${item.key}-${field.name}`"
+                                :name="`config[${field.name}]`"
+                                rows="4"
+                                maxlength="2000"
+                                :class="area"
+                                :value="field.value"
+                            ></textarea>
+                            <Input
+                                v-else
+                                :id="`${item.key}-${field.name}`"
+                                :name="`config[${field.name}]`"
+                                :type="
+                                    field.type === 'secret'
+                                        ? 'password'
+                                        : 'text'
+                                "
+                                :default-value="field.value"
+                                :placeholder="
+                                    field.type === 'secret' && field.is_set
+                                        ? 'Saved. Leave empty to keep it.'
+                                        : undefined
+                                "
+                                autocomplete="off"
+                            />
+                            <InputError
+                                :message="errors[`config.${field.name}`]"
+                            />
+                        </div>
+
+                        <fieldset class="flex flex-wrap gap-4 text-sm">
+                            <legend class="mb-2 font-medium">
+                                Currencies it takes
+                            </legend>
+                            <p
+                                v-if="!item.all_currencies.length"
+                                class="text-destructive"
+                            >
+                                It cannot take any currency of your shop.
+                            </p>
+                            <label
+                                v-for="currency in item.all_currencies"
+                                :key="currency"
+                                class="flex items-center gap-2"
+                            >
+                                <input
+                                    type="checkbox"
+                                    name="currencies[]"
+                                    :value="currency"
+                                    class="size-4 accent-primary"
+                                    :checked="
+                                        item.currencies.includes(currency)
+                                    "
+                                />
+                                {{ currency }}
+                            </label>
+                        </fieldset>
+                        <InputError :message="errors.currencies" />
+
+                        <p
+                            v-if="item.webhook_url"
+                            class="text-sm break-all text-muted-foreground"
+                        >
+                            Webhook (IPN) address to enter at the gateway:
+                            <code>{{ item.webhook_url }}</code>
                         </p>
+
                         <label
-                            v-for="currency in item.all_currencies"
-                            :key="currency"
-                            class="flex items-center gap-2"
+                            v-if="item.is_online"
+                            class="flex items-center gap-2 text-sm"
                         >
                             <input
                                 type="checkbox"
-                                name="currencies[]"
-                                :value="currency"
+                                name="is_sandbox"
+                                value="1"
                                 class="size-4 accent-primary"
-                                :checked="item.currencies.includes(currency)"
+                                :checked="item.is_sandbox"
                             />
-                            {{ currency }}
+                            Test mode (sandbox): no real money, but invoices
+                            count as paid
                         </label>
-                    </fieldset>
-                    <InputError :message="errors.currencies" />
-
-                    <p
-                        v-if="item.webhook_url"
-                        class="text-sm break-all text-muted-foreground"
-                    >
-                        Webhook (IPN) address to enter at the gateway:
-                        <code>{{ item.webhook_url }}</code>
-                    </p>
-
-                    <label
-                        v-if="item.is_online"
-                        class="flex items-center gap-2 text-sm"
-                    >
-                        <input
-                            type="checkbox"
-                            name="is_sandbox"
-                            value="1"
-                            class="size-4 accent-primary"
-                            :checked="item.is_sandbox"
-                        />
-                        Test mode (sandbox): no real money, but invoices count
-                        as paid
-                    </label>
-                    <label class="flex items-center gap-2 text-sm">
-                        <input
-                            type="checkbox"
-                            name="is_enabled"
-                            value="1"
-                            class="size-4 accent-primary"
-                            :checked="item.is_enabled"
-                        />
-                        Customers can use it
-                    </label>
-                    <Button type="submit" :disabled="processing">Save</Button>
-                </Form>
+                        <label class="flex items-center gap-2 text-sm">
+                            <input
+                                type="checkbox"
+                                name="is_enabled"
+                                value="1"
+                                class="size-4 accent-primary"
+                                :checked="item.is_enabled"
+                            />
+                            Customers can use it
+                        </label>
+                        <div class="flex justify-end">
+                            <Button type="submit" :disabled="processing"
+                                >Save</Button
+                            >
+                        </div>
+                    </Form>
+                </SettingCard>
             </div>
-        </section>
+        </FormSection>
     </div>
 </template>

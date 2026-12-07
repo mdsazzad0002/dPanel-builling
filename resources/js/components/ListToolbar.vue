@@ -51,7 +51,7 @@ defineEmits<{ filter: [value: string]; search: [value: string] }>();
                 </button>
             </template>
         </div>
-        <div class="relative w-full sm:w-64">
+        <div class="relative w-full sm:ml-auto sm:w-64">
             <Spinner
                 v-if="isLoading"
                 class="absolute top-2.5 left-3 size-4 text-muted-foreground"
