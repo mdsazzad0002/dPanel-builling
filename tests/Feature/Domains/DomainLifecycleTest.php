@@ -611,12 +611,12 @@ class DomainLifecycleTest extends DomainTestCase
     {
         $domain = $this->domain(['currency' => 'USD']);
         $this->com->update(['max_years' => 3, 'is_active' => false]);
-        $this->assertSame([1 => 1499, 2 => 2998, 3 => 4497], array_map(fn ($quote) => $quote->total, $this->orders->renewals($domain)));
+        $this->assertSame([1 => 1800, 2 => 3600, 3 => 5400], array_map(fn ($quote) => $quote->total, $this->orders->renewals($domain)));
 
         foreach (['status' => DomainStatus::Transferring, 'expires_at' => null, 'tld_id' => null] as $key => $value) {
             $this->assertSame([], $this->orders->renewals($this->domain([$key => $value, 'name' => "{$key}.com"])), $key);
         }
-        $this->com->prices()->where('currency', 'USD')->delete();
+        $this->com->prices()->delete();
         $this->assertSame([], $this->orders->renewals($domain->refresh()));
     }
 
@@ -644,7 +644,7 @@ class DomainLifecycleTest extends DomainTestCase
             $this->assertRefused(BillingException::class, fn () => $this->order(years: $years, total: 150000 * $years), 'not possible');
         }
         $this->assertRefused(BillingException::class, fn () => $this->order('example.com.bd', 3), 'not possible');
-        $this->assertRefused(BillingException::class, fn () => $this->order('example.com.bd', currency: Currency::USD), 'not possible');
+        $this->assertRefused(BillingException::class, fn () => $this->order('example.com.bd', currency: Currency::EUR), 'not possible');
         // A transfer is one year, and only where it has a price.
         $this->assertRefused(BillingException::class, fn () => $this->order(years: 2, code: self::CODE, total: 320000), 'not possible');
         $this->assertRefused(BillingException::class, fn () => $this->order('example.com.bd', code: self::CODE), 'not possible');

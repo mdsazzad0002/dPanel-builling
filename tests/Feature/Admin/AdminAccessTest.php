@@ -67,7 +67,7 @@ class AdminAccessTest extends TestCase
         config(['billing.require_staff_2fa' => false]);
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->put(route('admin.settings.update'), ['company_name' => 'Acme Hosting', 'alert_email' => '', 'default_currency' => 'BDT'])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put(route('admin.settings.update'), ['company_name' => 'Acme Hosting', 'alert_email' => ''])->assertSessionHasNoErrors();
 
         $this->get(route('home'))->assertInertia(fn ($page) => $page->where('name', 'Acme Hosting'));
     }

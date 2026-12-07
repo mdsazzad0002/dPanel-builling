@@ -3,10 +3,10 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\BillingCycle;
-use App\Enums\Currency;
 use App\Enums\PlanCategory;
 use App\Models\Server;
 use App\Models\ServerPackage;
+use App\Support\Currencies;
 use App\Support\Money;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -33,9 +33,9 @@ class PlanRequest extends FormRequest
     /** @return array<string, ValidationRule|array<mixed>|string> */
     public function rules(): array
     {
-        $currencies = array_column(Currency::cases(), 'value');
+        $currency = Currencies::main();
         $cycles = array_column(BillingCycle::cases(), 'value');
-        $money = ['nullable', 'string', 'regex:'.Money::PATTERN];
+        $money = ['nullable', 'string', 'regex:'.$currency->pattern()];
 
         return [
             'name' => ['required', 'string', 'max:100'],
@@ -49,7 +49,7 @@ class PlanRequest extends FormRequest
             'sort_order' => ['integer', 'min:0', 'max:10000'],
             'server_ids' => ['nullable', 'array'],
             'server_ids.*' => ['integer', 'distinct', Rule::exists('servers', 'id')],
-            'prices' => ['nullable', 'array:'.implode(',', $currencies)],
+            'prices' => ['nullable', 'array:'.$currency->value],
             'prices.*' => ['array:'.implode(',', $cycles)],
             'prices.*.*' => ['array:amount,setup_fee'],
             'prices.*.*.amount' => $money,

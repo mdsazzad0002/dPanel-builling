@@ -287,8 +287,7 @@ const orderLink = (result: Result) =>
                     v-else-if="!exact.price && exact.availability !== 'taken'"
                     class="mt-4 text-sm"
                 >
-                    It is not sold in {{ currency }}. Choose another currency to
-                    order it.
+                    It cannot be ordered now.
                 </p>
             </section>
 

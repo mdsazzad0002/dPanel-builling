@@ -37,7 +37,8 @@ abstract class BillingTestCase extends TestCase
         $this->admin = User::factory()->admin()->create();
         $this->plan = Plan::factory()->create(['name' => 'Basic']);
         $this->plan->prices()->create(['currency' => 'BDT', 'cycle' => 'monthly', 'amount' => 100000]);
-        $this->plan->prices()->create(['currency' => 'USD', 'cycle' => 'annually', 'amount' => 1999, 'setup_fee' => 500]);
+        $this->plan->prices()->create(['currency' => 'BDT', 'cycle' => 'annually', 'amount' => 199900, 'setup_fee' => 50000]);
+        $this->useRate('USD', '100');
         $this->addServer();
     }
 

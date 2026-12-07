@@ -27,7 +27,7 @@ class SslCommerzGateway implements OnlineGateway
 
     public function currencies(): array
     {
-        return [Currency::BDT, Currency::USD];
+        return [Currency::BDT, Currency::USD, Currency::EUR, Currency::INR, Currency::MYR, Currency::SGD];
     }
 
     public function fields(): array

@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\BillingCycle;
-use App\Enums\Currency;
 use App\Enums\PlanCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PlanRequest;
 use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\Server;
+use App\Support\Currencies;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +103,8 @@ class PlanController extends Controller
                 'packages' => $server->packages->map->only(['slug', 'name'])->values(),
             ]),
             'categories' => array_map(fn (PlanCategory $category) => $category->toArray(), PlanCategory::cases()),
-            'currencies' => array_column(Currency::cases(), 'value'),
+            'currency' => Currencies::main()->value,
+            'other_currencies' => array_slice(Currencies::activeCodes(), 1),
             'cycles' => array_column(BillingCycle::cases(), 'value'),
         ]);
     }

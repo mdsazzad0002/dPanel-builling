@@ -212,7 +212,8 @@ class ServiceLifecycleTest extends BillingTestCase
     #[DataProvider('dueDates')]
     public function test_the_job_makes_the_account_once(string $start, string $cycle, string $due): void
     {
-        $this->plan->prices()->where('currency', 'BDT')->update(['cycle' => $cycle]);
+        $this->plan->prices()->where('cycle', '!=', 'monthly')->delete();
+        $this->plan->prices()->update(['cycle' => $cycle]);
         $this->order(['cycle' => $cycle])->assertSessionHasNoErrors();
         $item = $this->pay(Invoice::query()->sole());
         // The time starts with the account, not with the payment.

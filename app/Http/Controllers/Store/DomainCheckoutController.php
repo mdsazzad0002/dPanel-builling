@@ -7,9 +7,7 @@ use App\Enums\DomainAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Store\DomainOrderRequest;
 use App\Models\ClientProfile;
-use App\Models\Setting;
 use App\Models\Tld;
-use App\Models\TldPrice;
 use App\Services\Billing\BillingException;
 use App\Services\Domains\DomainName;
 use App\Services\Domains\DomainOrderer;
@@ -17,6 +15,7 @@ use App\Services\Domains\DomainSearch;
 use App\Services\Domains\Nameservers;
 use App\Services\Domains\RegistrarManager;
 use App\Support\Countries;
+use App\Support\Currencies;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -31,9 +30,7 @@ class DomainCheckoutController extends Controller
     {
         $action = DomainAction::tryFrom((string) $this->text($request->query('action', 'register')));
         [$name, $tld] = $this->mustBeForSale($request->query('name'), $action);
-        $wanted = [$this->text($request->query('currency')), $request->session()->get('currency'), Setting::read('default_currency'), Currency::BDT->value];
-        $available = $tld->prices->filter(fn (TldPrice $price) => $price->for($action) !== null)->map(fn (TldPrice $price) => $price->currency->value)->values()->all();
-        $currency = Currency::from(array_values(array_intersect(array_filter($wanted), $available))[0] ?? $available[0]);
+        $currency = Currencies::choose($request);
 
         $mostYears = $action === DomainAction::Transfer ? 1 : $tld->max_years;
         $years = max(1, min($mostYears, (int) $this->text($request->query('years'))));
@@ -96,7 +93,7 @@ class DomainCheckoutController extends Controller
     {
         $name = DomainName::full((string) $this->text($text), $this->registrars->tldsForSale());
         $isSold = in_array($action, [DomainAction::Register, DomainAction::Transfer], true)
-            && $name?->tld?->prices->contains(fn (TldPrice $price) => $price->for($action) !== null);
+            && $name?->tld?->priceIn(Currencies::main())?->for($action) !== null;
         abort_unless($isSold, 404);
 
         return [$name, $name->tld];

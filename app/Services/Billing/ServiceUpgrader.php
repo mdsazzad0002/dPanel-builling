@@ -35,10 +35,10 @@ class ServiceUpgrader
                 ->whereHas('packages', fn (Builder $query) => $query->whereColumn('server_packages.slug', 'plans.package_slug')))
             ->get()->toBase()
             ->map(function (Plan $plan) use ($service): ?array {
-                $price = $plan->prices->first(fn (PlanPrice $price) => $price->currency === $service->currency && $price->cycle === $service->cycle);
+                $price = $plan->priceIn($service->currency, $service->cycle);
 
                 return $price !== null && $price->amount > $service->amount
-                    ? ['plan' => $plan, 'price' => $price, 'quote' => Quote::of($this->charge($service, $price->amount))]
+                    ? ['plan' => $plan, 'price' => $price, 'quote' => Quote::of($this->charge($service, $price->amount), $service->currency)]
                     : null;
             })
             ->filter()->sortBy(fn (array $option) => $option['price']->amount)->values();
@@ -88,6 +88,8 @@ class ServiceUpgrader
         $total = max(1, (int) ceil($start->diffInDays($end)));
         $left = min($total, max(0, (int) ceil(now()->diffInDays($end))));
 
-        return intdiv(($newAmount - $service->amount) * $left + $total - 1, $total);
+        $step = $service->currency->step();
+
+        return intdiv(($newAmount - $service->amount) * $left + $total * $step - 1, $total * $step) * $step;
     }
 }

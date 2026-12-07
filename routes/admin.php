@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AutomationSettingController;
 use App\Http\Controllers\Admin\BillingSettingController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\CurrencyController;
 use App\Http\Controllers\Admin\DomainController;
 use App\Http\Controllers\Admin\DomainSettingController;
 use App\Http\Controllers\Admin\EmailTemplateController;
@@ -62,6 +63,9 @@ Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('a
     Route::get('billing', [BillingSettingController::class, 'edit'])->name('billing.edit');
     Route::put('billing', [BillingSettingController::class, 'update'])->name('billing.update');
     Route::put('billing/gateways/{gateway}', [BillingSettingController::class, 'gateway'])->name('billing.gateway');
+
+    Route::post('currencies/{currency}/main', [CurrencyController::class, 'main'])->name('currencies.main');
+    Route::resource('currencies', CurrencyController::class)->only(['index', 'store', 'update', 'destroy']);
 
     Route::get('automation', [AutomationSettingController::class, 'edit'])->name('automation.edit');
     Route::put('automation', [AutomationSettingController::class, 'update'])->name('automation.update');

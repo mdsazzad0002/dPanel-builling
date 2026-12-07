@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\Currency;
 use App\Http\Controllers\Controller;
 use App\Models\Coupon;
+use App\Support\Currencies;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,7 +61,7 @@ class CouponController extends Controller
         $data = $request->validate([
             'code' => ['required', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/D', Rule::unique('coupons', 'code')->ignore($coupon->id)],
             // "percent", or the currency of a fixed amount.
-            'type' => ['required', Rule::in(['percent', ...array_column(Currency::cases(), 'value')])],
+            'type' => ['required', Rule::in(['percent', ...array_column(Currencies::all(), 'value')])],
             'value' => ['required', 'string', $request->input('type') === 'percent' ? 'regex:/^([1-9]\d?|100)$/D' : 'regex:'.Money::PATTERN],
             'expires_on' => ['nullable', 'date_format:Y-m-d'],
             'max_uses' => ['nullable', 'integer', 'min:1', 'max:1000000'],
@@ -97,7 +97,7 @@ class CouponController extends Controller
                 'value' => $coupon->percent !== null ? (string) $coupon->percent : Money::toDecimal((int) $coupon->amount),
                 'expires_on' => $coupon->expires_at?->toDateString(),
             ],
-            'currencies' => array_column(Currency::cases(), 'value'),
+            'currencies' => array_column(Currencies::all(), 'value'),
         ]);
     }
 }

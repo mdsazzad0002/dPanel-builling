@@ -14,6 +14,7 @@ use App\Enums\ServiceStatus;
 use App\Enums\UserRole;
 use App\Models\ClientProfile;
 use App\Models\Coupon;
+use App\Models\CurrencyRate;
 use App\Models\Domain;
 use App\Models\GatewaySetting;
 use App\Models\Invoice;
@@ -26,11 +27,13 @@ use App\Models\Setting;
 use App\Models\Tld;
 use App\Models\User;
 use App\Services\Billing\Quote;
+use App\Support\Currencies;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
  * A shop that has been open for half a year, to look at and to show.
@@ -79,6 +82,11 @@ class DemoSeeder extends Seeder
 
             return;
         }
+        if (! in_array(Currencies::main(), [Currency::BDT, Currency::USD], true)) {
+            $this->command?->error('The demo prices are in BDT and USD, so one of them must be the main currency.');
+
+            return;
+        }
         if (User::query()->where('email', self::ADMIN)->exists()) {
             $this->servers = Server::query()->whereIn('url', array_map($this->serverUrl(...), ['Dhaka 1', 'Singapore 1']))->get()->keyBy('name')->all();
             if ($this->servers !== []) {
@@ -113,6 +121,10 @@ class DemoSeeder extends Seeder
             'nameservers' => implode("\n", self::NAMESERVERS),
         ];
         Setting::write(array_filter($settings, fn (string $key) => Setting::read($key) === null, ARRAY_FILTER_USE_KEY));
+
+        $isTaka = Currencies::main() === Currency::BDT;
+        CurrencyRate::query()->firstOrCreate(['code' => $isTaka ? 'USD' : 'BDT'], ['rate' => $isTaka ? '120' : '0.008333333333']);
+        Currencies::forget();
 
         GatewaySetting::query()->firstOrCreate(['key' => 'manual'], [
             'is_enabled' => true, 'currencies' => ['BDT', 'USD'],
@@ -193,11 +205,10 @@ class DemoSeeder extends Seeder
                 'databases' => $databases, 'mailboxes' => $mailboxes, 'bandwidth_gb' => $bandwidth,
             ]);
         }
-        foreach ($amounts as $currency => $amount) {
-            // Two months for free when somebody pays for a year.
-            foreach (['monthly' => 1, 'quarterly' => 3, 'annually' => 10] as $cycle => $times) {
-                $plan->prices()->create(['currency' => $currency, 'cycle' => $cycle, 'amount' => $amount * $times]);
-            }
+        $currency = Currencies::main()->value;
+        // Two months for free when somebody pays for a year.
+        foreach (['monthly' => 1, 'quarterly' => 3, 'annually' => 10] as $cycle => $times) {
+            $plan->prices()->create(['currency' => $currency, 'cycle' => $cycle, 'amount' => $amounts[$currency] * $times]);
         }
         $plan->servers()->attach(array_column($this->servers, 'id'));
     }
@@ -211,13 +222,12 @@ class DemoSeeder extends Seeder
             'net' => [[170000, 190000, 170000], [1499, 1699, 1499]],
             'org' => [[160000, 180000, 160000], [1399, 1599, 1399]],
             'xyz' => [[40000, 160000, 150000], [299, 1399, 1299]],
-            'com.bd' => [[120000, 120000, null], null],
+            'com.bd' => [[120000, 120000, null], [999, 999, null]],
         ];
         foreach ($prices as $name => $amounts) {
             $tld = Tld::query()->firstOrCreate(['name' => $name], ['registrar' => 'manual', 'max_years' => $name === 'com.bd' ? 2 : 10, 'sort_order' => count($this->tlds) + 1]);
-            foreach (array_filter(['BDT' => $amounts[0], 'USD' => $amounts[1]]) as $currency => [$register, $renew, $transfer]) {
-                $tld->prices()->firstOrCreate(['currency' => $currency], ['register' => $register, 'renew' => $renew, 'transfer' => $transfer]);
-            }
+            [$register, $renew, $transfer] = $amounts[Currencies::main() === Currency::BDT ? 0 : 1];
+            $tld->prices()->firstOrCreate(['currency' => Currencies::main()], ['register' => $register, 'renew' => $renew, 'transfer' => $transfer]);
             $this->tlds[$name] = $tld->load('prices');
         }
     }
@@ -275,7 +285,7 @@ class DemoSeeder extends Seeder
     private function hosting(User $user, string $plan, string $server, BillingCycle $cycle, Currency $currency, int $daysAgo, ?string $problem = null): Service
     {
         return $this->daysAgo($daysAgo, function () use ($user, $plan, $server, $cycle, $currency, $daysAgo, $problem): Service {
-            $price = $this->plans[$plan]->prices->where('currency', $currency)->where('cycle', $cycle)->firstOrFail();
+            $price = $this->plans[$plan]->priceIn($currency, $cycle) ?? throw new LogicException("{$plan} has no price.");
             $due = now()->toImmutable()->addMonthsNoOverflow($cycle->months());
             while ($due->lessThan(now()->addDays($daysAgo)->subDays(20))) {
                 $due = $due->addMonthsNoOverflow($cycle->months());
@@ -302,7 +312,7 @@ class DemoSeeder extends Seeder
     private function unpaidHosting(User $user, string $plan, int $daysAgo, ?string $claimed = null): void
     {
         $this->daysAgo($daysAgo, function () use ($user, $plan, $daysAgo, $claimed): void {
-            $price = $this->plans[$plan]->prices->where('currency', Currency::BDT)->where('cycle', BillingCycle::Monthly)->firstOrFail();
+            $price = $this->plans[$plan]->priceIn(Currency::BDT, BillingCycle::Monthly) ?? throw new LogicException("{$plan} has no price.");
             $order = $this->order($user, Currency::BDT, $price->amount, $daysAgo);
             $order->items()->create([
                 'plan_id' => $this->plans[$plan]->id, 'server_id' => $this->servers['Dhaka 1']->id, 'plan_name' => $plan,
@@ -372,7 +382,7 @@ class DemoSeeder extends Seeder
 
     private function order(User $user, Currency $currency, int $amount, int $daysAgo, OrderStatus $status = OrderStatus::Pending): Order
     {
-        return $this->daysAgo($daysAgo, fn () => $user->orders()->create(['status' => $status, 'currency' => $currency, 'total' => Quote::of($amount)->total]));
+        return $this->daysAgo($daysAgo, fn () => $user->orders()->create(['status' => $status, 'currency' => $currency, 'total' => Quote::of($amount, $currency)->total]));
     }
 
     /** With its payment when the order is paid. */
@@ -380,7 +390,7 @@ class DemoSeeder extends Seeder
     {
         return $this->daysAgo($daysAgo, function () use ($user, $order, $description, $amount): Invoice {
             $isPaid = $order->status === OrderStatus::Paid;
-            $quote = Quote::of($amount);
+            $quote = Quote::of($amount, $order->currency);
             $invoice = $user->invoices()->create([
                 'order_id' => $order->id, 'status' => $isPaid ? InvoiceStatus::Paid : InvoiceStatus::Unpaid, 'currency' => $order->currency,
                 'subtotal' => $quote->subtotal, 'tax_name' => $quote->taxName, 'tax_rate' => $quote->taxRate, 'tax' => $quote->tax, 'total' => $quote->total,

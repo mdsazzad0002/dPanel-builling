@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Enums\Currency;
 use App\Models\Coupon;
 use App\Models\PlanPrice;
 use App\Models\Setting;
@@ -21,14 +22,14 @@ final readonly class Quote
 
     public static function for(PlanPrice $price, ?Coupon $coupon = null): self
     {
-        return self::of($price->amount + $price->setup_fee, $coupon);
+        return self::of($price->amount + $price->setup_fee, $price->currency, $coupon);
     }
 
-    public static function of(int $subtotal, ?Coupon $coupon = null): self
+    public static function of(int $subtotal, Currency $currency, ?Coupon $coupon = null): self
     {
-        $discount = $coupon?->discountOn($subtotal) ?? 0;
+        $discount = min($subtotal, $currency->round($coupon?->discountOn($subtotal) ?? 0));
         $taxRate = Money::toMinor((string) Setting::read('tax_rate', '0'));
-        $tax = intdiv(($subtotal - $discount) * $taxRate + 5000, 10000);
+        $tax = $currency->round(intdiv(($subtotal - $discount) * $taxRate + 5000, 10000));
 
         return new self(
             $subtotal,

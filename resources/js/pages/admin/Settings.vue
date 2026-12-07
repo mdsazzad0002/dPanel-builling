@@ -16,10 +16,8 @@ const props = defineProps<{
         alert_email: string | null;
         support_email: string | null;
         support_phone: string | null;
-        default_currency: string;
         primary_color: string | null;
     };
-    currencies: string[];
 }>();
 
 defineOptions({
@@ -128,25 +126,6 @@ const color = ref(props.settings.primary_color ?? '');
                     >
                 </div>
                 <InputError :message="errors.primary_color" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="default_currency">Default currency</Label>
-                <select
-                    id="default_currency"
-                    name="default_currency"
-                    class="w-32 rounded-2xl border border-input bg-card px-3 py-2 text-sm shadow-sm dark:bg-input/30"
-                    :value="settings.default_currency"
-                >
-                    <option
-                        v-for="currency in currencies"
-                        :key="currency"
-                        :value="currency"
-                    >
-                        {{ currency }}
-                    </option>
-                </select>
-                <InputError :message="errors.default_currency" />
             </div>
 
             <div class="grid gap-2">

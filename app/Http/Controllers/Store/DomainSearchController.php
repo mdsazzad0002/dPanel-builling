@@ -6,12 +6,11 @@ use App\Enums\Availability;
 use App\Enums\Currency;
 use App\Http\Controllers\Controller;
 use App\Models\Domain;
-use App\Models\Setting;
 use App\Models\Tld;
-use App\Models\TldPrice;
 use App\Services\Domains\DomainName;
 use App\Services\Domains\DomainSearch;
 use App\Services\Domains\RegistrarManager;
+use App\Support\Currencies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -25,8 +24,7 @@ class DomainSearchController extends Controller
     public function __invoke(Request $request, RegistrarManager $registrars, DomainSearch $search): Response
     {
         $tlds = $registrars->tldsForSale();
-        $currencies = $tlds->flatMap(fn (Tld $tld) => $tld->prices->map(fn (TldPrice $price) => $price->currency->value))->unique()->sort()->values();
-        $currency = $this->currency($request, array_values($currencies->all()));
+        $currency = Currencies::choose($request);
         $sold = $tlds->filter(fn (Tld $tld) => $tld->priceIn($currency) !== null)->values();
 
         $query = $request->query('q');
@@ -46,7 +44,7 @@ class DomainSearchController extends Controller
             'has_more' => $name !== null && $sold->pluck('id')->diff($checked->pluck('id'))->isNotEmpty(),
             'prices' => $name !== null ? [] : $sold->map(fn (Tld $tld) => ['tld' => $tld->name, ...$this->price($tld, $currency) ?? []]),
             'currency' => $currency->value,
-            'currencies' => $currencies,
+            'currencies' => Currencies::activeCodes(),
             'sells_domains' => $tlds->isNotEmpty(),
         ]);
     }
@@ -77,23 +75,5 @@ class DomainSearchController extends Controller
     private function price(Tld $tld, Currency $currency): ?array
     {
         return $tld->priceIn($currency)?->only(['register', 'renew', 'transfer']);
-    }
-
-    /**
-     * The same choice as in HomeController.
-     *
-     * @param  list<string>  $available
-     */
-    private function currency(Request $request, array $available): Currency
-    {
-        $wanted = $request->query('currency');
-        $chosen = is_string($wanted) ? Currency::tryFrom($wanted) : null;
-        if ($chosen !== null) {
-            $request->session()->put('currency', $chosen->value);
-        }
-
-        $preferred = array_filter([$request->session()->get('currency'), Setting::read('default_currency'), Currency::BDT->value]);
-
-        return Currency::from(array_values(array_intersect($preferred, $available))[0] ?? $available[0] ?? Currency::BDT->value);
     }
 }

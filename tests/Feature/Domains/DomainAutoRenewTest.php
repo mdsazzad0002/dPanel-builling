@@ -34,7 +34,7 @@ class DomainAutoRenewTest extends DomainTestCase
     public function test_the_staff_hear_once_when_there_is_no_renewal_price(): void
     {
         $this->domain(['currency' => 'USD', 'expires_at' => now()->addDays(5)]);
-        $this->com->prices()->where('currency', 'USD')->delete();
+        $this->com->prices()->delete();
 
         $this->artisan('billing:automate')->assertSuccessful();
         $this->artisan('billing:automate')->assertSuccessful();

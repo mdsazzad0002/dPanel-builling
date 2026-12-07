@@ -25,7 +25,6 @@ class DomainSettingTest extends DomainTestCase
             'name' => 'net', 'registrar' => 'fake', 'max_years' => '5', 'is_active' => 'on', 'sort_order' => '3',
             'prices' => [
                 'BDT' => ['register' => '1500.5', 'renew' => '1800', 'transfer' => ''],
-                'USD' => ['register' => '', 'renew' => '', 'transfer' => ''],
             ],
         ];
     }
@@ -66,14 +65,13 @@ class DomainSettingTest extends DomainTestCase
     public function test_an_update_replaces_the_prices_and_keeps_the_name(): void
     {
         $this->actingAs($this->admin)->put("/admin/tlds/{$this->com->id}", $this->input(['name' => 'org', 'is_active' => null, 'prices' => [
-            'BDT' => ['register' => '', 'renew' => '', 'transfer' => ''],
-            'USD' => ['register' => '13', 'renew' => '15', 'transfer' => '14'],
+            'BDT' => ['register' => '13', 'renew' => '15', 'transfer' => '14'],
         ]]))->assertSessionHasNoErrors()->assertRedirect('/admin/tlds');
 
         $this->com->refresh();
         $this->assertSame(['com', false], [$this->com->name, $this->com->is_active]);
         $price = $this->com->prices()->sole();
-        $this->assertSame(['USD', 1300, 1500, 1400], [$price->currency->value, $price->register, $price->renew, $price->transfer]);
+        $this->assertSame(['BDT', 1300, 1500, 1400], [$price->currency->value, $price->register, $price->renew, $price->transfer]);
     }
 
     /** @param array<string, mixed> $changes */
@@ -82,13 +80,13 @@ class DomainSettingTest extends DomainTestCase
     {
         $this->actingAs($this->admin)->post('/admin/tlds', $this->input($changes))->assertSessionHasErrors($error);
         $this->assertSame(2, Tld::query()->count());
-        $this->assertSame(3, TldPrice::query()->count());
+        $this->assertSame(2, TldPrice::query()->count());
     }
 
     /** @return array<string, array{0: array<string, mixed>, 1: string}> */
     public static function wrongEndings(): array
     {
-        $prices = fn (?string $register, ?string $renew, ?string $transfer = null): array => ['prices' => ['USD' => ['register' => $register, 'renew' => $renew, 'transfer' => $transfer]]];
+        $prices = fn (?string $register, ?string $renew, ?string $transfer = null): array => ['prices' => ['BDT' => ['register' => $register, 'renew' => $renew, 'transfer' => $transfer]]];
 
         return [
             'no name' => [['name' => '.'], 'name'],
@@ -100,13 +98,13 @@ class DomainSettingTest extends DomainTestCase
             'no years' => [['max_years' => '0'], 'max_years'],
             'too many years' => [['max_years' => '11'], 'max_years'],
             'for sale without a price' => [['prices' => []], 'prices'],
-            'register without renew' => [$prices('10', null), 'prices.USD.renew'],
-            'renew without register' => [$prices(null, '10'), 'prices.USD.register'],
-            'only transfer' => [$prices(null, null, '10'), 'prices.USD.register'],
-            'free' => [$prices('0', '10'), 'prices.USD.register'],
-            'free transfer' => [$prices('10', '10', '0.00'), 'prices.USD.transfer'],
-            'not an amount' => [$prices('1,000', '10'), 'prices.USD.register'],
-            'unknown currency' => [['prices' => ['EUR' => ['register' => '1', 'renew' => '1']]], 'prices'],
+            'register without renew' => [$prices('10', null), 'prices.BDT.renew'],
+            'renew without register' => [$prices(null, '10'), 'prices.BDT.register'],
+            'only transfer' => [$prices(null, null, '10'), 'prices.BDT.register'],
+            'free' => [$prices('0', '10'), 'prices.BDT.register'],
+            'free transfer' => [$prices('10', '10', '0.00'), 'prices.BDT.transfer'],
+            'not an amount' => [$prices('1,000', '10'), 'prices.BDT.register'],
+            'not the main currency' => [['prices' => ['USD' => ['register' => '1', 'renew' => '1']]], 'prices'],
         ];
     }
 
@@ -161,16 +159,16 @@ class DomainSettingTest extends DomainTestCase
         $this->assertModelMissing($this->com);
     }
 
-    public function test_a_currency_that_domains_renew_in_keeps_its_prices(): void
+    public function test_an_ending_that_domains_renew_with_keeps_its_prices(): void
     {
         $domain = $this->domain();
-        $input = $this->input(['prices' => ['USD' => ['register' => '13', 'renew' => '15']]]);
-        $this->actingAs($this->admin)->put("/admin/tlds/{$this->com->id}", $input)->assertSessionHasErrors('prices.BDT.renew');
-        $this->assertSame(2, $this->com->prices()->count());
+        $input = $this->input(['is_active' => null, 'prices' => []]);
+        $this->actingAs($this->admin)->put("/admin/tlds/{$this->com->id}", $input)->assertSessionHasErrors('prices');
+        $this->assertSame(1, $this->com->prices()->count());
 
         $domain->update(['status' => DomainStatus::Closed, 'claim' => null]);
         $this->put("/admin/tlds/{$this->com->id}", $input)->assertSessionHasNoErrors();
-        $this->assertSame(1, $this->com->prices()->count());
+        $this->assertSame(0, $this->com->prices()->count());
     }
 
     public function test_default_nameservers_are_cleaned_and_can_be_empty(): void

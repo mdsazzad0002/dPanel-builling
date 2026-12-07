@@ -10,11 +10,11 @@ use App\Models\ClientProfile;
 use App\Models\Coupon;
 use App\Models\Plan;
 use App\Models\PlanPrice;
-use App\Models\Setting;
 use App\Services\Billing\BillingException;
 use App\Services\Billing\OrderPlacer;
 use App\Services\Billing\Quote;
 use App\Support\Countries;
+use App\Support\Currencies;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -27,11 +27,8 @@ class CheckoutController extends Controller
     {
         $this->mustBeForSale($plan);
         $user = $request->user();
-        $wanted = [$request->query('currency'), $request->session()->get('currency'), Setting::read('default_currency'), Currency::BDT->value];
-        $available = $plan->prices->map(fn (PlanPrice $price) => $price->currency->value)->unique()->values()->all();
-        $currency = Currency::from(array_values(array_intersect(array_filter($wanted, is_string(...)), $available))[0] ?? $available[0]);
-
-        $prices = $plan->prices->where('currency', $currency)->sortBy(fn (PlanPrice $price) => $price->cycle->months())->values();
+        $currency = Currencies::choose($request);
+        $prices = $plan->pricesIn($currency);
         $price = $prices->first(fn (PlanPrice $price) => $price->cycle->value === $request->query('cycle')) ?? $prices->firstOrFail();
 
         $code = $request->string('coupon')->trim()->toString();
@@ -63,7 +60,7 @@ class CheckoutController extends Controller
     public function store(OrderRequest $request, Plan $plan, OrderPlacer $orders): RedirectResponse
     {
         $this->mustBeForSale($plan);
-        $price = $plan->prices->first(fn (PlanPrice $price) => $price->currency === $request->enum('currency', Currency::class) && $price->cycle === $request->enum('cycle', BillingCycle::class));
+        $price = $plan->priceIn($request->enum('currency', Currency::class), $request->enum('cycle', BillingCycle::class));
 
         try {
             $invoice = $orders->place(
@@ -85,6 +82,6 @@ class CheckoutController extends Controller
     private function mustBeForSale(Plan $plan): void
     {
         $plan->load(['prices', 'servers.packages']);
-        abort_if(! $plan->is_public || ! $plan->canBeMade() || $plan->prices->isEmpty(), 404);
+        abort_if(! $plan->is_public || ! $plan->canBeMade() || $plan->pricesIn(Currencies::main())->isEmpty(), 404);
     }
 }

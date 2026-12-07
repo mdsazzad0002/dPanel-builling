@@ -3,10 +3,10 @@
 namespace App\Http\Requests\Store;
 
 use App\Enums\BillingCycle;
-use App\Enums\Currency;
 use App\Models\ClientProfile;
 use App\Models\Plan;
 use App\Support\Countries;
+use App\Support\Currencies;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,7 +17,7 @@ class OrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'currency' => ['required', Rule::enum(Currency::class)],
+            'currency' => ['required', Rule::in(Currencies::activeCodes())],
             'cycle' => ['required', Rule::enum(BillingCycle::class)],
             'coupon' => ['nullable', 'string', 'max:40'],
             'total' => ['required', 'integer', 'min:0'],

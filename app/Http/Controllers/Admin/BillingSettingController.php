@@ -38,8 +38,8 @@ class BillingSettingController extends Controller
                     'is_online' => $gateway instanceof OnlineGateway,
                     'is_enabled' => $setting->is_enabled,
                     'is_sandbox' => $setting->is_sandbox,
-                    'currencies' => $setting->currencies ?? array_column($gateway->currencies(), 'value'),
-                    'all_currencies' => array_column($gateway->currencies(), 'value'),
+                    'currencies' => $setting->currencies ?? $gateways->choices($gateway),
+                    'all_currencies' => $gateways->choices($gateway),
                     'webhook_url' => $gateway instanceof OnlineGateway ? route('payments.webhook', $gateway->key()) : null,
                     'fields' => array_map(fn (array $field) => [
                         ...$field,
@@ -78,7 +78,7 @@ class BillingSettingController extends Controller
 
         $rules = [
             'currencies' => [Rule::requiredIf($isEnabled), 'array'],
-            'currencies.*' => ['string', Rule::in(array_column($method->currencies(), 'value'))],
+            'currencies.*' => ['string', Rule::in($gateways->choices($method))],
         ];
         foreach ($method->fields() as $field) {
             $isKept = $field['type'] === 'secret' && $setting->value($field['name']) !== '';

@@ -141,7 +141,7 @@ const area =
         <section>
             <Heading
                 title="Ways to pay"
-                description="Customers see the ones that are on and take the currency of their invoice"
+                description="Choose which currencies each one takes. Customers see the ones that take the currency of their invoice."
             />
             <div class="space-y-6">
                 <Form
@@ -201,7 +201,15 @@ const area =
                     </div>
 
                     <fieldset class="flex flex-wrap gap-4 text-sm">
-                        <legend class="mb-2 font-medium">Currencies</legend>
+                        <legend class="mb-2 font-medium">
+                            Currencies it takes
+                        </legend>
+                        <p
+                            v-if="!item.all_currencies.length"
+                            class="text-destructive"
+                        >
+                            It cannot take any currency of your shop.
+                        </p>
                         <label
                             v-for="currency in item.all_currencies"
                             :key="currency"

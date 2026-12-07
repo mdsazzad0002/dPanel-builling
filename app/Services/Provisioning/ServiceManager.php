@@ -9,7 +9,6 @@ use App\Enums\ServiceStatus;
 use App\Models\Invoice;
 use App\Models\OrderItem;
 use App\Models\Plan;
-use App\Models\PlanPrice;
 use App\Models\Server;
 use App\Models\Service;
 use App\Models\User;
@@ -120,7 +119,7 @@ class ServiceManager
             if ($this->openUpgrade($service) !== null) {
                 throw new BillingException(__('An upgrade of this service is not finished. Cancel its invoice first.'));
             }
-            $price = $plan->prices->first(fn (PlanPrice $price) => $price->currency === $service->currency && $price->cycle === $service->cycle)
+            $price = $plan->priceIn($service->currency, $service->cycle)
                 ?? throw new BillingException(__('This plan has no price for the currency and cycle of the service.'));
 
             $this->provisioner($service)->changePackage($service, $plan->package_slug);

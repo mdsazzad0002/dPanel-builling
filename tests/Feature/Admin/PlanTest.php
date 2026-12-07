@@ -53,7 +53,6 @@ class PlanTest extends TestCase
             'server_ids' => [$server->id],
             'prices' => [
                 'BDT' => ['monthly' => ['amount' => '250.5', 'setup_fee' => ''], 'annually' => ['amount' => '2500', 'setup_fee' => '100']],
-                'USD' => ['monthly' => ['amount' => '2.29', 'setup_fee' => ''], 'annually' => ['amount' => '', 'setup_fee' => '']],
             ],
         ];
     }
@@ -67,14 +66,14 @@ class PlanTest extends TestCase
         $this->assertSame('0.05', Money::toDecimal(5));
     }
 
-    public function test_an_admin_adds_a_plan_priced_in_both_currencies(): void
+    public function test_an_admin_adds_a_plan_with_its_prices(): void
     {
         $this->actingAs($this->admin)->post(route('admin.plans.store'), $this->input($this->server()))->assertSessionHasNoErrors();
 
         $plan = Plan::query()->sole();
         $this->assertSame(['Free SSL', 'Daily backup'], $plan->features);
         $this->assertSame(
-            ['BDT annually 250000 10000', 'BDT monthly 25050 0', 'USD monthly 229 0'],
+            ['BDT annually 250000 10000', 'BDT monthly 25050 0'],
             $plan->prices->map(fn (PlanPrice $price) => "{$price->currency->value} {$price->cycle->value} {$price->amount} {$price->setup_fee}")->sort()->values()->all(),
         );
     }
@@ -96,7 +95,7 @@ class PlanTest extends TestCase
 
     public function test_support_contact_is_saved_and_shared(): void
     {
-        $save = fn (array $changes) => $this->actingAs($this->admin)->put(route('admin.settings.update'), $changes + ['company_name' => 'Acme', 'default_currency' => 'USD']);
+        $save = fn (array $changes) => $this->actingAs($this->admin)->put(route('admin.settings.update'), $changes + ['company_name' => 'Acme']);
 
         $save(['support_email' => 'help@example.com', 'support_phone' => '+880 1700-000000'])->assertSessionHasNoErrors();
         $this->get(route('home'))->assertInertia(fn ($page) => $page->where('support.email', 'help@example.com')->where('support.phone', '+880 1700-000000'));
@@ -110,7 +109,7 @@ class PlanTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.plans.store'), $this->input($server));
         $plan = Plan::query()->sole();
 
-        $this->put(route('admin.plans.update', $plan), $this->input($server, ['prices' => ['USD' => ['monthly' => ['amount' => '3']]]]))->assertSessionHasNoErrors();
+        $this->put(route('admin.plans.update', $plan), $this->input($server, ['prices' => ['BDT' => ['monthly' => ['amount' => '3']]]]))->assertSessionHasNoErrors();
 
         $this->assertSame([300], $plan->prices()->pluck('amount')->all());
     }
@@ -158,7 +157,7 @@ class PlanTest extends TestCase
     public function test_branding_is_saved_and_the_old_logo_is_removed(): void
     {
         Storage::fake('public');
-        $save = fn (array $changes) => $this->actingAs($this->admin)->put(route('admin.settings.update'), $changes + ['company_name' => 'Acme', 'default_currency' => 'USD', 'primary_color' => '#0055ff']);
+        $save = fn (array $changes) => $this->actingAs($this->admin)->put(route('admin.settings.update'), $changes + ['company_name' => 'Acme', 'primary_color' => '#0055ff']);
 
         $save(['logo' => UploadedFile::fake()->image('logo.png', 200, 80)])->assertSessionHasNoErrors();
         $first = (string) Setting::read('logo_path');
@@ -176,12 +175,11 @@ class PlanTest extends TestCase
     public function test_unsafe_branding_is_refused(): void
     {
         Storage::fake('public');
-        $save = fn (array $changes) => $this->actingAs($this->admin)->put(route('admin.settings.update'), $changes + ['company_name' => 'Acme', 'default_currency' => 'USD']);
+        $save = fn (array $changes) => $this->actingAs($this->admin)->put(route('admin.settings.update'), $changes + ['company_name' => 'Acme']);
 
         $save(['logo' => UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')])->assertSessionHasErrors('logo');
         $save(['logo' => UploadedFile::fake()->createWithContent('logo.png', '<?php echo 1;')])->assertSessionHasErrors('logo');
         $save(['primary_color' => 'red;}</style><script>'])->assertSessionHasErrors('primary_color');
-        $save(['default_currency' => 'EUR'])->assertSessionHasErrors('default_currency');
     }
 
     public function test_text_on_the_brand_colour_is_readable(): void

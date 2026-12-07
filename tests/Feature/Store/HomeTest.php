@@ -51,18 +51,19 @@ class HomeTest extends TestCase
 
     public function test_the_chosen_currency_is_kept(): void
     {
-        $this->plan('Both', ['BDT' => 25000, 'USD' => 229]);
+        $this->plan('Both', ['BDT' => 25000]);
+        $this->useRate('USD', '125');
         $this->plan('Taka only', ['BDT' => 9900]);
 
         $this->get(route('home'))->assertInertia(fn ($page) => $page->where('currency', 'BDT')->where('currencies', ['BDT', 'USD'])->has('plans', 2));
-        $this->get(route('home', ['currency' => 'USD']))->assertInertia(fn ($page) => $page->where('currency', 'USD')->has('plans', 1)->where('plans.0.prices.monthly.amount', 229));
+        $this->get(route('home', ['currency' => 'USD']))->assertInertia(fn ($page) => $page->where('currency', 'USD')->has('plans', 2)->where('plans.0.prices.monthly.amount', 200));
         $this->get(route('home'))->assertInertia(fn ($page) => $page->where('currency', 'USD'));
         $this->get(route('home', ['currency' => 'XXX']))->assertOk();
     }
 
     public function test_the_default_currency_comes_from_the_settings(): void
     {
-        $this->plan('Both', ['BDT' => 25000, 'USD' => 229]);
+        $this->plan('Dollars', ['USD' => 229]);
         Setting::write(['default_currency' => 'USD']);
 
         $this->get(route('home'))->assertInertia(fn ($page) => $page->where('currency', 'USD'));

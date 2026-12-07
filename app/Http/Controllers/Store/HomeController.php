@@ -3,16 +3,15 @@
 namespace App\Http\Controllers\Store;
 
 use App\Enums\BillingCycle;
-use App\Enums\Currency;
 use App\Enums\PlanCategory;
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use App\Models\PlanPrice;
-use App\Models\Setting;
 use App\Models\Tld;
 use App\Services\Domains\RegistrarManager;
 use App\Services\Payments\GatewayManager;
 use App\Services\Payments\PaymentGateway;
+use App\Support\Currencies;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,9 +26,7 @@ class HomeController extends Controller
         $plans = Plan::query()->where('is_public', true)->with(['prices', 'servers.packages'])
             ->orderBy('sort_order')->orderBy('name')->get()
             ->filter(fn (Plan $plan) => $plan->canBeMade());
-        $currencies = $plans->flatMap(fn (Plan $plan) => $plan->prices->map(fn (PlanPrice $price) => $price->currency->value))
-            ->unique()->sort()->values();
-        $currency = $this->currency($request, array_values($currencies->all()));
+        $currency = Currencies::choose($request);
         $tlds = $registrars->tldsForSale();
 
         return Inertia::render('store/Home', [
@@ -38,11 +35,11 @@ class HomeController extends Controller
                 'category' => $plan->category->value,
                 'features' => $plan->features ?? [],
                 'limits' => $plan->limits(),
-                'prices' => $plan->prices->where('currency', $currency)
+                'prices' => $plan->pricesIn($currency)
                     ->mapWithKeys(fn (PlanPrice $price) => [$price->cycle->value => $price->only(['amount', 'setup_fee'])]),
             ])->filter(fn (array $plan) => $plan['prices']->isNotEmpty())->values(),
             'currency' => $currency->value,
-            'currencies' => $currencies,
+            'currencies' => Currencies::activeCodes(),
             'cycles' => array_map(fn (BillingCycle $cycle) => ['value' => $cycle->value, 'months' => $cycle->months()], BillingCycle::cases()),
             'categories' => array_map(fn (PlanCategory $category) => $category->toArray(), PlanCategory::cases()),
             'sells_domains' => $tlds->isNotEmpty(),
@@ -51,22 +48,5 @@ class HomeController extends Controller
                 ->filter(fn (array $ending) => $ending['register'] !== null)->take(self::SHOWN_ENDINGS)->values(),
             'payment_methods' => array_values(array_map(fn (PaymentGateway $gateway) => $gateway->name(), $gateways->usable($currency))),
         ]);
-    }
-
-    /**
-     * The visitor's choice, else the default one, else one that has prices.
-     *
-     * @param  list<string>  $available
-     */
-    private function currency(Request $request, array $available): Currency
-    {
-        $chosen = Currency::tryFrom($request->string('currency')->toString());
-        if ($chosen !== null) {
-            $request->session()->put('currency', $chosen->value);
-        }
-
-        $preferred = array_filter([$request->session()->get('currency'), Setting::read('default_currency'), Currency::BDT->value]);
-
-        return Currency::from(array_values(array_intersect($preferred, $available))[0] ?? $available[0] ?? Currency::BDT->value);
     }
 }

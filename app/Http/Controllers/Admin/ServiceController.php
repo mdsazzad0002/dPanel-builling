@@ -93,7 +93,7 @@ class ServiceController extends Controller
             ],
             'has_open_upgrade' => $canChangePlan && $this->services->openUpgrade($service) !== null,
             'plans' => $canChangePlan ? $this->otherPlans($service)->map(fn (Plan $plan) => [
-                ...$plan->only(['id', 'name']), 'amount' => $plan->prices->first()?->amount,
+                ...$plan->only(['id', 'name']), 'amount' => $plan->priceIn($service->currency, $service->cycle)?->amount,
             ]) : [],
             'invoices' => Invoice::query()->whereHas('order.items', fn (Builder $query) => $query->where('service_id', $service->id))
                 ->latest('id')->get()->map(fn (Invoice $invoice) => $this->invoiceRow($invoice)),
@@ -180,18 +180,17 @@ class ServiceController extends Controller
     }
 
     /**
-     * Plans its server can host, hidden ones too. `prices` has only the price for this service.
+     * Plans its server can host, hidden ones too, with a price for this service.
      *
      * @return Collection<int, Plan>
      */
     private function otherPlans(Service $service): Collection
     {
-        $price = fn ($query) => $query->where('currency', $service->currency)->where('cycle', $service->cycle);
-
-        return Plan::query()->with(['prices' => $price])->whereHas('prices', $price)
+        return Plan::query()->with('prices')
             ->when($service->plan_id !== null, fn (Builder $query) => $query->whereKeyNot($service->plan_id))
             ->whereHas('servers', fn (Builder $query) => $query->whereKey($service->server_id)
                 ->whereHas('packages', fn (Builder $query) => $query->whereColumn('server_packages.slug', 'plans.package_slug')))
-            ->orderBy('sort_order')->orderBy('name')->get();
+            ->orderBy('sort_order')->orderBy('name')->get()
+            ->filter(fn (Plan $plan) => $plan->priceIn($service->currency, $service->cycle) !== null)->values();
     }
 }

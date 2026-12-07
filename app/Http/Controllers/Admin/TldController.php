@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\Currency;
 use App\Enums\DomainStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\TldRequest;
@@ -12,6 +11,7 @@ use App\Models\Tld;
 use App\Models\TldPrice;
 use App\Services\Domains\Registrar;
 use App\Services\Domains\RegistrarManager;
+use App\Support\Currencies;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +103,8 @@ class TldController extends Controller
                 'is_used' => $this->isUsed($tld),
             ],
             'registrars' => $this->registrars(),
-            'currencies' => array_column(Currency::cases(), 'value'),
+            'currency' => Currencies::main()->value,
+            'other_currencies' => array_slice(Currencies::activeCodes(), 1),
         ]);
     }
 

@@ -102,13 +102,12 @@ class DomainStoreTest extends DomainTestCase
         $this->assertSame(0, Order::query()->count());
     }
 
-    public function test_the_currency_is_kept_and_endings_without_a_price_are_left_out(): void
+    public function test_the_currency_is_kept_and_prices_follow_its_rate(): void
     {
         $this->get(route('domains.search', ['q' => 'example', 'currency' => 'USD']))->assertInertia(fn ($page) => $page
-            ->where('currency', 'USD')->has('others', 1)->where('others.0.price.register', 1299));
-        // They asked for this one, so it is there, without a price.
+            ->where('currency', 'USD')->has('others', 2)->where('others.0.price.register', 1500));
         $this->get(route('domains.search', ['q' => 'example.com.bd']))->assertInertia(fn ($page) => $page
-            ->where('currency', 'USD')->where('exact.name', 'example.com.bd')->where('exact.price', null));
+            ->where('currency', 'USD')->where('exact.name', 'example.com.bd')->where('exact.price.register', 1000));
         $this->get(route('home'))->assertSessionHas('currency', 'USD');
     }
 
@@ -132,10 +131,10 @@ class DomainStoreTest extends DomainTestCase
                 ->where('quote.subtotal', 450000)->where('quote.tax', 22500)->where('quote.total', 472500)
                 ->where('renew_price', 180000)->where('nameservers', ['ns1.demo.test', 'ns2.demo.test']));
         $this->get(route('domains.order.show', ['name' => 'example.com', 'action' => 'transfer', 'years' => 3, 'currency' => 'USD']))
-            ->assertInertia(fn ($page) => $page->where('years', 1)->where('max_years', 1)->where('quote.subtotal', 1399)->where('availability', null));
-        // Not sold in that currency, and not for so many years.
-        $this->get(route('domains.order.show', ['name' => 'example.com.bd', 'years' => 9, 'currency' => 'USD']))
-            ->assertInertia(fn ($page) => $page->where('currency', 'BDT')->where('years', 2)->where('availability', 'likely'));
+            ->assertInertia(fn ($page) => $page->where('years', 1)->where('max_years', 1)->where('quote.subtotal', 1600)->where('availability', null));
+        // A currency the shop does not have changes nothing, and not for so many years.
+        $this->get(route('domains.order.show', ['name' => 'example.com.bd', 'years' => 9, 'currency' => 'EUR']))
+            ->assertInertia(fn ($page) => $page->where('currency', 'USD')->where('years', 2)->where('availability', 'likely'));
     }
 
     public function test_what_is_not_for_sale_is_not_found(): void
@@ -182,7 +181,7 @@ class DomainStoreTest extends DomainTestCase
     public function test_a_transfer_is_ordered_with_its_code(): void
     {
         $this->registrar->taken = ['example.com'];
-        $transfer = ['action' => 'transfer', 'currency' => 'USD', 'total' => 1399];
+        $transfer = ['action' => 'transfer', 'currency' => 'USD', 'total' => 1600];
         $this->order($transfer)->assertSessionHasErrors('auth_code');
         $this->order($transfer + ['auth_code' => 'Secret-1', 'years' => 2])->assertSessionHasErrors('order');
 
@@ -200,9 +199,9 @@ class DomainStoreTest extends DomainTestCase
         $this->assertSame(0, Order::query()->count());
     }
 
-    public function test_a_currency_without_a_price_cannot_be_used(): void
+    public function test_a_currency_the_shop_does_not_have_cannot_be_used(): void
     {
-        $this->order(['name' => 'example.com.bd', 'currency' => 'USD', 'total' => 100000])->assertSessionHasErrors('order');
+        $this->order(['name' => 'example.com.bd', 'currency' => 'EUR', 'total' => 100000])->assertSessionHasErrors('currency');
         $this->assertSame(0, Order::query()->count());
     }
 

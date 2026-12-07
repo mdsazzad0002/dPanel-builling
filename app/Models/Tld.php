@@ -36,6 +36,6 @@ class Tld extends Model
 
     public function priceIn(Currency $currency): ?TldPrice
     {
-        return $this->prices->first(fn (TldPrice $price) => $price->currency === $currency);
+        return $this->prices->toBase()->map(fn (TldPrice $price) => $price->in($currency))->filter()->first();
     }
 }

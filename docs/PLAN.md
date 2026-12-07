@@ -121,7 +121,7 @@ Server, registrar ও payment gateway interface-এর পেছনে থাক
 | `client_profiles`           | company, phone, ঠিকানা, দেশ, tax number                                    |
 | `servers`                   | নাম, URL, credential (encrypted), ধারণক্ষমতা, status                         |
 | `server_checks`             | server, up/down, response ms, metric, সময়                                |
-| `plans`, `plan_prices`      | dPanel package slug, সীমা; cycle ও currency ধরে দাম                        |
+| `plans`, `plan_prices`      | dPanel package slug, সীমা; cycle ধরে দাম, main currency-তে                        |
 | `plan_server`               | কোন plan কোন server-এ চলবে                                               |
 | `orders`, `order_items`     | Order করার সময়ের দাম                                                       |
 | `coupons`                   | code, ছাড়, মেয়াদ, ব্যবহারের সীমা                                              |
@@ -197,8 +197,8 @@ Phase 0-4 শেষ হলেই hosting বিক্রি শুরু কর�
 
 | সিদ্ধান্ত           | পরামর্শ                                                                                                                     | কখন     |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Currency | ঠিক হয়েছে: BDT ও USD | Phase 2 |
-| Payment gateway  | ঠিক হয়েছে: SSLCommerz (BDT; bKash ও Nagad এর ভেতর দিয়ে), PayPal (USD) ও manual। নতুন gateway মানে `app/Services/Payments`-এ এক class ও `config/billing.php`-এ এক line | হয়েছে |
+| Currency | ঠিক হয়েছে: যেকোনো currency। দাম শুধু main currency-তে, বাকিগুলো admin-এর দেওয়া rate থেকে (`app/Support/Currencies.php`)। একটাই থাকলে store-এ বাছাই দেখায় না | Phase 2 |
+| Payment gateway  | ঠিক হয়েছে: SSLCommerz (bKash ও Nagad এর ভেতর দিয়ে), PayPal ও manual। কোনটা কোন currency নেবে তা admin ঠিক করে। নতুন gateway মানে `app/Services/Payments`-এ এক class ও `config/billing.php`-এ এক line | হয়েছে |
 | Domain registrar | যেখানে আপনার reseller account ও API access আছে                                                                              | Phase 5 |
 | License-এর লেখা   | dPanel-এর মতো source-available, তবে custom branding-এর অনুমতিসহ। dPanel-এর license rebrand নিষেধ করে, তাই হুবহু copy করা যাবে না | Phase 7 |
 | Product-এর নাম    | এমন নাম যাতে "WHMCS" নেই                                                                                                    | Phase 7 |

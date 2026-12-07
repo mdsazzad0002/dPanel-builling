@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     CalendarClock,
+    Coins,
     CreditCard,
     Globe,
     GlobeLock,
@@ -33,6 +34,7 @@ import { dashboard } from '@/routes';
 import { edit as loginSettings } from '@/routes/admin/login-settings';
 import { edit as automation } from '@/routes/admin/automation';
 import { edit as billingSettings } from '@/routes/admin/billing';
+import { index as currencies } from '@/routes/admin/currencies';
 import { index as coupons } from '@/routes/admin/coupons';
 import { edit as domainSettings } from '@/routes/admin/domain-settings';
 import { index as adminDomains } from '@/routes/admin/domains';
@@ -68,6 +70,7 @@ const adminNavItems: NavItem[] = [
     { title: 'Coupons', href: coupons(), icon: TicketPercent },
     { title: 'Servers', href: servers(), icon: Server },
     { title: 'Login & verification', href: loginSettings(), icon: KeyRound },
+    { title: 'Currencies', href: currencies(), icon: Coins },
     {
         title: 'Payment settings',
         href: billingSettings(),

@@ -32,7 +32,7 @@ class DomainOrderer
         $price = $tld->priceIn($currency)?->for($action);
         $isPossible = $years >= 1 && $years <= ($action === DomainAction::Transfer ? 1 : $tld->max_years);
 
-        return $price !== null && $isPossible ? Quote::of($price * $years) : null;
+        return $price !== null && $isPossible ? Quote::of($price * $years, $currency) : null;
     }
 
     /**

@@ -28,8 +28,12 @@ class PayPalGateway implements OnlineGateway
 
     public function currencies(): array
     {
-        // PayPal does not take BDT.
-        return [Currency::USD];
+        // Not those that work only inside one country. https://developer.paypal.com/api/rest/reference/currency-codes/
+        return [
+            Currency::AUD, Currency::CAD, Currency::CHF, Currency::CZK, Currency::DKK, Currency::EUR, Currency::GBP,
+            Currency::HKD, Currency::HUF, Currency::ILS, Currency::JPY, Currency::MXN, Currency::NOK, Currency::NZD,
+            Currency::PHP, Currency::PLN, Currency::SEK, Currency::SGD, Currency::THB, Currency::TWD, Currency::USD,
+        ];
     }
 
     public function fields(): array
@@ -49,7 +53,7 @@ class PayPalGateway implements OnlineGateway
                 'purchase_units' => [[
                     'custom_id' => $payment->reference,
                     'description' => 'Invoice '.$payment->invoice->number,
-                    'amount' => ['currency_code' => $payment->currency->value, 'value' => Money::toDecimal($payment->amount)],
+                    'amount' => ['currency_code' => $payment->currency->value, 'value' => $this->amount($payment)],
                 ]],
                 'payment_source' => ['paypal' => ['experience_context' => [
                     'shipping_preference' => 'NO_SHIPPING',
@@ -132,6 +136,12 @@ class PayPalGateway implements OnlineGateway
         };
 
         return is_string($id) && $id !== '' ? $id : null;
+    }
+
+    /** PayPal refuses "1250.00" for a currency without decimals. */
+    private function amount(Payment $payment): string
+    {
+        return $payment->currency->step() === 100 ? (string) intdiv($payment->amount, 100) : Money::toDecimal($payment->amount);
     }
 
     private function api(GatewaySetting $setting): PendingRequest

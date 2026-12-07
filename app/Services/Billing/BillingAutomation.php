@@ -93,7 +93,7 @@ class BillingAutomation
             });
         if ($problems !== []) {
             StaffAlert::send(new AutomationNeedsAttention('Domains that cannot be renewed by themselves', [
-                'Automatic renewal is on for these domains, but there is no renewal price in their currency, or the ending is not sold: '.implode(', ', $problems).'.',
+                'Automatic renewal is on for these domains, but there is no renewal price or no rate for their currency, or the ending is not sold: '.implode(', ', $problems).'.',
                 'Add the price under Domain prices, or tell the customer.',
             ], route('admin.tlds.index')));
         }

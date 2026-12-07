@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Enums\Currency;
 use App\Models\GatewaySetting;
+use App\Support\Currencies;
 
 class GatewayManager
 {
@@ -30,6 +31,12 @@ class GatewayManager
     public function setting(string $key): GatewaySetting
     {
         return GatewaySetting::query()->find($key) ?? new GatewaySetting(['key' => $key]);
+    }
+
+    /** @return list<string> the currencies of the shop that it can take */
+    public function choices(PaymentGateway $gateway): array
+    {
+        return array_column(array_filter(Currencies::all(), fn (Currency $currency) => in_array($currency, $gateway->currencies(), true)), 'value');
     }
 
     /** @return array<string, PaymentGateway> what a customer can use for this currency */

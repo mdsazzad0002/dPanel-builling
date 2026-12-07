@@ -210,8 +210,8 @@ const questions = computed(() => [
     {
         q: 'Which payment methods can I use?',
         a: props.payment_methods.length
-            ? `You can pay with ${paymentText.value}. The methods can differ by currency; checkout shows the ones you can use.`
-            : 'Checkout shows every payment method you can use for your currency.',
+            ? `You can pay with ${paymentText.value}.${props.currencies.length > 1 ? ' The methods can differ by currency; checkout shows the ones you can use.' : ''}`
+            : 'Checkout shows every payment method you can use.',
     },
     {
         q: 'Can I change to a bigger plan later?',

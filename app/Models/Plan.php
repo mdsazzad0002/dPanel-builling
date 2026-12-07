@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\BillingCycle;
+use App\Enums\Currency;
 use App\Enums\PlanCategory;
 use Database\Factories\PlanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -42,6 +44,22 @@ class Plan extends Model
     public function prices(): HasMany
     {
         return $this->hasMany(PlanPrice::class);
+    }
+
+    /**
+     * The shortest cycle first. Empty when the shop has no rate for the currency.
+     *
+     * @return \Illuminate\Support\Collection<int, PlanPrice>
+     */
+    public function pricesIn(Currency $currency): \Illuminate\Support\Collection
+    {
+        return $this->prices->toBase()->map(fn (PlanPrice $price) => $price->in($currency))->filter()
+            ->sortBy(fn (PlanPrice $price) => $price->cycle->months())->values();
+    }
+
+    public function priceIn(Currency $currency, ?BillingCycle $cycle): ?PlanPrice
+    {
+        return $this->pricesIn($currency)->first(fn (PlanPrice $price) => $price->cycle === $cycle);
     }
 
     /** @return BelongsToMany<Server, $this> */

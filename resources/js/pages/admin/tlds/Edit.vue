@@ -33,7 +33,9 @@ const props = defineProps<{
         is_used: boolean;
     } | null;
     registrars: { key: string; name: string; is_enabled: boolean }[];
-    currencies: string[];
+    /** The main one, and those that follow from a rate. */
+    currency: string;
+    other_currencies: string[];
 }>();
 
 defineOptions({
@@ -173,16 +175,19 @@ const control =
             <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
                 <h3 class="font-medium">Prices for one year</h3>
                 <p class="mt-1 text-sm text-muted-foreground">
-                    Without tax. Leave a currency empty if you do not sell in
-                    it, and Transfer empty if you do not take transfers.
+                    Without tax. Leave Transfer empty if you do not take
+                    transfers.
+                </p>
+                <p
+                    v-if="other_currencies.length"
+                    class="mt-1 text-sm text-muted-foreground"
+                >
+                    In {{ other_currencies.join(', ') }} the price follows from
+                    the rate under Currencies.
                 </p>
                 <InputError class="mt-3" :message="errors.prices" />
                 <div class="mt-5 divide-y">
-                    <fieldset
-                        v-for="currency in currencies"
-                        :key="currency"
-                        class="py-5 first:pt-0 last:pb-0"
-                    >
+                    <fieldset class="py-5 first:pt-0 last:pb-0">
                         <legend class="sr-only">{{ currency }}</legend>
                         <div
                             class="grid gap-4 sm:grid-cols-[3rem_repeat(3,minmax(0,1fr))]"

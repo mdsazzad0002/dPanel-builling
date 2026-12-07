@@ -46,7 +46,9 @@ const props = defineProps<{
         packages: { slug: string; name: string }[];
     }[];
     categories: { value: string; label: string; description: string }[];
-    currencies: string[];
+    /** The main one, and those that follow from a rate. */
+    currency: string;
+    other_currencies: string[];
     cycles: string[];
 }>();
 
@@ -199,12 +201,15 @@ const control =
                     The price is for the whole cycle. Leave it empty if that
                     cycle is not sold.
                 </p>
-                <div class="grid gap-6 md:grid-cols-2">
-                    <div
-                        v-for="currency in currencies"
-                        :key="currency"
-                        class="rounded-2xl border bg-card p-4 shadow-sm"
-                    >
+                <p
+                    v-if="other_currencies.length"
+                    class="mb-3 text-sm text-muted-foreground"
+                >
+                    In {{ other_currencies.join(', ') }} the price follows from
+                    the rate under Currencies.
+                </p>
+                <div class="max-w-xl">
+                    <div class="rounded-2xl border bg-card p-4 shadow-sm">
                         <div
                             class="mb-2 grid grid-cols-3 gap-2 text-xs text-muted-foreground"
                         >

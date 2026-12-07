@@ -56,7 +56,7 @@ abstract class DomainTestCase extends TestCase
         Setting::write(['nameservers' => "ns1.demo.test\nns2.demo.test"]);
         $this->com = Tld::query()->create(['name' => 'com', 'registrar' => 'fake']);
         $this->com->prices()->create(['currency' => 'BDT', 'register' => 150000, 'renew' => 180000, 'transfer' => 160000]);
-        $this->com->prices()->create(['currency' => 'USD', 'register' => 1299, 'renew' => 1499, 'transfer' => 1399]);
+        $this->useRate('USD', '100');
         $this->bd = Tld::query()->create(['name' => 'com.bd', 'registrar' => 'manual', 'max_years' => 2]);
         $this->bd->prices()->create(['currency' => 'BDT', 'register' => 100000, 'renew' => 100000]);
     }

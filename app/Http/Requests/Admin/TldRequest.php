@@ -2,11 +2,11 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Enums\Currency;
 use App\Enums\DomainStatus;
 use App\Models\Domain;
 use App\Models\Tld;
 use App\Services\Domains\RegistrarManager;
+use App\Support\Currencies;
 use App\Support\Money;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -31,7 +31,7 @@ class TldRequest extends FormRequest
     /** @return array<string, ValidationRule|array<mixed>|string> */
     public function rules(): array
     {
-        $money = ['nullable', 'string', 'regex:'.Money::PATTERN];
+        $money = ['nullable', 'string', 'regex:'.Currencies::main()->pattern()];
 
         return [
             'name' => ['bail', 'required', 'string', 'max:63', 'regex:'.self::NAME, Rule::unique('tlds', 'name')->ignore($this->tld()?->id)],
@@ -39,7 +39,7 @@ class TldRequest extends FormRequest
             'max_years' => ['required', 'integer', 'min:1', 'max:10'],
             'is_active' => ['boolean'],
             'sort_order' => ['integer', 'min:0', 'max:10000'],
-            'prices' => ['nullable', 'array:'.implode(',', array_column(Currency::cases(), 'value'))],
+            'prices' => ['nullable', 'array:'.Currencies::main()->value],
             'prices.*' => ['array:register,renew,transfer'],
             'prices.*.register' => $money,
             'prices.*.renew' => $money,
@@ -87,13 +87,11 @@ class TldRequest extends FormRequest
                 return;
             }
 
-            $currencies = array_column($this->prices(), 'currency');
-            if ($this->boolean('is_active') && $currencies === []) {
-                $validator->errors()->add('prices', __('An ending that is for sale needs a price in at least one currency.'));
-            }
-            foreach ($this->renewedIn() as $currency) {
-                if (! in_array($currency, $currencies, true)) {
-                    $validator->errors()->add("prices.{$currency}.renew", __('Customers renew their domains in :currency, so it needs its prices.', ['currency' => $currency]));
+            if ($this->prices() === []) {
+                if ($this->boolean('is_active')) {
+                    $validator->errors()->add('prices', __('An ending that is for sale needs a price.'));
+                } elseif ($this->isRenewed()) {
+                    $validator->errors()->add('prices', __('Customers renew their domains with this ending, so it needs its prices.'));
                 }
             }
         }];
@@ -117,14 +115,11 @@ class TldRequest extends FormRequest
         return $prices;
     }
 
-    /** @return list<string> currencies with a price now that domains depend on */
-    private function renewedIn(): array
+    private function isRenewed(): bool
     {
         $tld = $this->tld();
 
-        return $tld === null ? [] : array_values($tld->prices
-            ->filter(fn ($price) => Domain::query()->where('tld_id', $tld->id)->where('currency', $price->currency)->where('status', '!=', DomainStatus::Closed)->exists())
-            ->map(fn ($price) => $price->currency->value)->all());
+        return $tld !== null && Domain::query()->where('tld_id', $tld->id)->where('status', '!=', DomainStatus::Closed)->exists();
     }
 
     private function tld(): ?Tld
