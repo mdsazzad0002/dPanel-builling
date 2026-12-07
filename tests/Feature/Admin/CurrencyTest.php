@@ -96,7 +96,7 @@ class CurrencyTest extends BillingTestCase
         $this->assertSame(100, Currencies::convert(1, Currency::JPY));
         $this->assertSame(0, Currencies::convert(0, Currency::JPY));
         $this->assertNull(Currencies::convert(100, Currency::GBP));
-        $this->assertSame(10700, Quote::of(142900, Currency::JPY)->tax);
+        $this->assertSame(10700, Quote::of(142900, Currency::JPY, null)->tax);
         $this->assertSame('JPY 1,429', Money::format(142900, Currency::JPY));
     }
 

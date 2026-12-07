@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Store;
 
+use App\Concerns\ChoosesCountry;
 use App\Enums\BillingCycle;
 use App\Enums\Currency;
 use App\Http\Controllers\Controller;
@@ -23,6 +24,8 @@ use Inertia\Response;
 
 class CheckoutController extends Controller
 {
+    use ChoosesCountry;
+
     public function show(Request $request, Plan $plan): Response
     {
         $this->mustBeForSale($plan);
@@ -34,7 +37,7 @@ class CheckoutController extends Controller
         $code = $request->string('coupon')->trim()->toString();
         $coupon = $code === '' ? null : Coupon::withCode($code)->first();
         $problem = $code === '' ? null : ($coupon === null ? 'This coupon is not valid.' : $coupon->problemFor($user, $currency));
-        $quote = Quote::for($price, $problem === null ? $coupon : null);
+        $quote = Quote::for($price, $this->country($request), $problem === null ? $coupon : null);
 
         return Inertia::render('store/Checkout', [
             'plan' => [...$plan->only(['id', 'name', 'description']), 'limits' => $plan->limits()],

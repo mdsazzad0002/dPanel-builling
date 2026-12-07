@@ -50,6 +50,8 @@ const sortedCountries = computed(() =>
 
 const chosenYears = ref(props.years);
 const isLoading = ref(false);
+// The tax depends on it.
+const country = ref(props.profile?.country ?? '');
 
 // The server does the sums. What is filled in below stays.
 function reload(): void {
@@ -60,6 +62,7 @@ function reload(): void {
             action: props.action,
             years: chosenYears.value,
             currency: props.currency,
+            country: country.value,
         },
         {
             only: ['years', 'currency', 'renew_price', 'quote'],
@@ -337,9 +340,11 @@ const fields = [
                             <Label for="country">Country</Label>
                             <select
                                 id="country"
+                                v-model="country"
                                 name="country"
                                 required
                                 autocomplete="country"
+                                @change="reload"
                                 class="h-9 w-full rounded-2xl border border-input bg-card px-3 text-sm shadow-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30"
                             >
                                 <option value="">Choose a country</option>
@@ -347,7 +352,6 @@ const fields = [
                                     v-for="item in sortedCountries"
                                     :key="item.code"
                                     :value="item.code"
-                                    :selected="item.code === profile?.country"
                                 >
                                     {{ item.name }}
                                 </option>

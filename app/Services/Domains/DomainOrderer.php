@@ -27,12 +27,12 @@ class DomainOrderer
     public function __construct(private readonly InvoiceMaker $invoices, private readonly DomainSearch $search) {}
 
     /** Null when we do not sell that. A transfer is always one year. */
-    public function quote(Tld $tld, DomainAction $action, int $years, Currency $currency): ?Quote
+    public function quote(Tld $tld, DomainAction $action, int $years, Currency $currency, ?string $country): ?Quote
     {
         $price = $tld->priceIn($currency)?->for($action);
         $isPossible = $years >= 1 && $years <= ($action === DomainAction::Transfer ? 1 : $tld->max_years);
 
-        return $price !== null && $isPossible ? Quote::of($price * $years, $currency) : null;
+        return $price !== null && $isPossible ? Quote::of($price * $years, $currency, $country) : null;
     }
 
     /**
@@ -65,7 +65,7 @@ class DomainOrderer
             if ($isOrdered) {
                 throw new BillingException(__('You have already ordered this domain. Look at your invoices.'));
             }
-            $quote = $this->agreed($this->quote($tld, $action, $years, $currency), $expectedTotal);
+            $quote = $this->agreed($this->quote($tld, $action, $years, $currency, $details['country'] ?? null), $expectedTotal);
             $user->profile()->updateOrCreate([], $details);
 
             $order = $user->orders()->create(['status' => OrderStatus::Pending, 'currency' => $currency, 'total' => $quote->total]);
@@ -97,7 +97,7 @@ class DomainOrderer
         $ahead = max(0, (int) ceil(now()->diffInYears($domain->expires_at)));
         $quotes = [];
         for ($years = 1; $years <= min($domain->tld->max_years, self::MOST_YEARS - $ahead); $years++) {
-            $quote = $this->quote($domain->tld, DomainAction::Renew, $years, $domain->currency);
+            $quote = $this->quote($domain->tld, DomainAction::Renew, $years, $domain->currency, $domain->user->profile?->country);
             if ($quote !== null) {
                 $quotes[$years] = $quote;
             }

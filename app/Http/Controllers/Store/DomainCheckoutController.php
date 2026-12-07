@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Store;
 
+use App\Concerns\ChoosesCountry;
 use App\Enums\Currency;
 use App\Enums\DomainAction;
 use App\Http\Controllers\Controller;
@@ -24,6 +25,8 @@ use Inertia\Response;
 
 class DomainCheckoutController extends Controller
 {
+    use ChoosesCountry;
+
     public function __construct(private readonly RegistrarManager $registrars, private readonly DomainOrderer $orders) {}
 
     public function show(Request $request, DomainSearch $search): Response
@@ -34,7 +37,7 @@ class DomainCheckoutController extends Controller
 
         $mostYears = $action === DomainAction::Transfer ? 1 : $tld->max_years;
         $years = max(1, min($mostYears, (int) $this->text($request->query('years'))));
-        $quote = $this->orders->quote($tld, $action, $years, $currency) ?? abort(404);
+        $quote = $this->orders->quote($tld, $action, $years, $currency, $this->country($request)) ?? abort(404);
         $nameservers = Nameservers::default();
 
         return Inertia::render('store/domains/Checkout', [

@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\Admin\ServerRevokeController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\TaxRateController;
 use App\Http\Controllers\Admin\TicketController;
 use App\Http\Controllers\Admin\TldController;
 use App\Http\Controllers\Admin\TransferController;
@@ -103,6 +104,8 @@ Route::middleware(['auth', 'verified', 'staff:admin', LogActivity::class])->pref
 
     Route::get('billing', [BillingSettingController::class, 'edit'])->name('billing.edit');
     Route::put('billing', [BillingSettingController::class, 'update'])->name('billing.update');
+    Route::post('tax-rates', [TaxRateController::class, 'store'])->name('tax-rates.store');
+    Route::delete('tax-rates/{rate}', [TaxRateController::class, 'destroy'])->name('tax-rates.destroy');
     Route::put('billing/gateways/{gateway}', [BillingSettingController::class, 'gateway'])->name('billing.gateway');
 
     Route::post('currencies/{currency}/main', [CurrencyController::class, 'main'])->name('currencies.main');
