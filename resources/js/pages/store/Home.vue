@@ -175,7 +175,7 @@ const features = computed(() => [
     {
         icon: ShieldCheck,
         title: 'A safe account',
-        text: 'Protect your login with two-step verification or a passkey.',
+        text: 'Protect your login with two-step verification.',
     },
     {
         icon: TrendingUp,
