@@ -9,10 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/security';
 import type { SocialProvider } from '@/types';
-/* @chisel-passkeys */
-import type { Props as ManagePasskeysProps } from '@/components/ManagePasskeys.vue';
-import ManagePasskeys from '@/components/ManagePasskeys.vue';
-/* @end-chisel-passkeys */
 /* @chisel-2fa */
 import type { Props as ManageTwoFactorProps } from '@/components/ManageTwoFactor.vue';
 import ManageTwoFactor from '@/components/ManageTwoFactor.vue';
@@ -24,7 +20,7 @@ type Props = {
     hasPassword: boolean;
     providers: SocialProvider[];
     connected: string[];
-} /* @chisel-passkeys */ & ManagePasskeysProps /* @end-chisel-passkeys */ /* @chisel-2fa */ &
+} /* @chisel-2fa */ &
     ManageTwoFactorProps; /* @end-chisel-2fa */
 
 const props = defineProps<Props>();
@@ -125,11 +121,4 @@ defineOptions({
         :twoFactorEnabled="twoFactorEnabled"
     />
     <!-- @end-chisel-2fa -->
-
-    <!-- @chisel-passkeys -->
-    <ManagePasskeys
-        :canManagePasskeys="canManagePasskeys"
-        :passkeys="passkeys"
-    />
-    <!-- @end-chisel-passkeys -->
 </template>
