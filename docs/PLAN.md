@@ -74,7 +74,7 @@ Refund ও plan-এর সীমা পাঠানোও শুধু নকল
 | DNS editor          | Customer billing থেকেই নিজের domain-এর record যোগ, বদল ও delete করবে |
 | Multi-server health | সব dPanel server-এর অবস্থা এক পাতায়, সমস্যা হলে alert                      |
 | Server বাছাই          | নতুন order সুস্থ ও জায়গা আছে এমন server-এ যাবে                             |
-| Package sync        | Plan-এর সীমা dPanel-এ পাঠানো, আর dPanel-এর package তালিকা billing-এ আনা |
+| Package sync        | Plan-এর সীমা dPanel-এ পাঠানো, আর dPanel-এর package তালিকা billing-এ আনা    |
 | Custom branding     | নাম, logo, রং, email ও invoice-এর চেহারা settings থেকে বদলানো            |
 | স্থানীয় payment       | বাংলাদেশি gateway ও manual payment                                     |
 
