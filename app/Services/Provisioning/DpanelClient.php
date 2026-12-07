@@ -152,18 +152,22 @@ class DpanelClient
         return $this->data('GET', '/api/v1/migration/handshake');
     }
 
-    /** @return list<array<mixed>> every website of the server, with what can be copied */
+    /** @return array{websites: list<array<mixed>>, dns_zones: list<array<mixed>>} all of the server, with what can be copied; an older dPanel gives no zones */
     public function migrationInventory(): array
     {
-        $websites = $this->data('GET', '/api/v1/migration/inventory', [], self::CHANGE_TIMEOUT)['websites'] ?? null;
+        $inventory = $this->data('GET', '/api/v1/migration/inventory', [], self::CHANGE_TIMEOUT);
+        $rows = fn (mixed $list): array => is_array($list) ? array_values(array_filter($list, is_array(...))) : throw new DpanelException('dPanel gave no list of websites.');
 
-        return is_array($websites) ? array_values(array_filter($websites, is_array(...))) : throw new DpanelException('dPanel gave no list of websites.');
+        return ['websites' => $rows($inventory['websites'] ?? null), 'dns_zones' => $rows($inventory['dns_zones'] ?? [])];
     }
 
-    /** @return array<string, mixed> with `id`; dPanel packs the files and the database in the background */
-    public function startExport(string $domain): array
+    /**
+     * @param  'website'|'dns'|'mail'  $kind
+     * @return array<string, mixed> with `id`; dPanel packs it in the background
+     */
+    public function startExport(string $kind, string $domain): array
     {
-        return $this->data('POST', '/api/v1/migration/exports', ['kind' => 'website', 'domain' => $domain]);
+        return $this->data('POST', '/api/v1/migration/exports', ['kind' => $kind, 'domain' => $domain]);
     }
 
     /** @return array<string, mixed> with `status`, and when it is ready `size`, `total` and `sha256` */

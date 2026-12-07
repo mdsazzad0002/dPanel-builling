@@ -105,7 +105,7 @@ const progress = (transfer: TransferRow): string => {
                             <th class="p-3 font-medium">Servers</th>
                             <th class="p-3 font-medium">Status</th>
                             <th class="hidden p-3 font-medium md:table-cell">
-                                Websites copied
+                                Copied
                             </th>
                             <SortHeader
                                 class="hidden lg:table-cell"

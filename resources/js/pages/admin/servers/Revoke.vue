@@ -106,9 +106,8 @@ const control =
                     </template>
                     <template v-else>
                         Only active hosting can be moved. After the copy you
-                        check and confirm each one on its own page. Mailboxes,
-                        DNS records added by hand, FTP accounts and cron jobs
-                        are not copied.
+                        check and confirm each one on its own page. FTP accounts
+                        and cron jobs are not copied.
                     </template>
                 </p>
                 <Form

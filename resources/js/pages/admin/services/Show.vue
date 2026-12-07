@@ -509,9 +509,10 @@ const textLink =
         <DialogContent>
             <DialogTitle>Move to another server</DialogTitle>
             <DialogDescription>
-                Every website is copied with its database. The hosting keeps
-                working on {{ server?.name }} until you have checked the copy
-                and confirmed it.
+                Every website is copied with its database, its DNS records and
+                its mail. The hosting keeps working on
+                {{ server?.name }} until you have checked the copy and confirmed
+                it.
             </DialogDescription>
             <p v-if="!targets.length" class="text-sm">
                 No other active dPanel server has the package
@@ -549,8 +550,6 @@ const textLink =
                 >
                     <p class="font-medium">dPanel does not copy</p>
                     <ul class="mt-1 list-disc space-y-1 pl-5">
-                        <li>Mailboxes and the mail in them</li>
-                        <li>DNS records that were added by hand</li>
                         <li>FTP accounts, cron jobs and SSL certificates</li>
                         <li>Node, Python and Docker apps</li>
                     </ul>

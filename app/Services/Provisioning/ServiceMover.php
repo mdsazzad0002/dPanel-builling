@@ -20,8 +20,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Moves a hosting account to another dPanel server: an account there, then a
- * copy of every website with its database, and once the staff have looked at
- * it the service changes servers and the old account is closed.
+ * copy of every website with its database, of its DNS records and of its mail,
+ * and once the staff have looked at it the service changes servers and the old
+ * account is closed.
  *
  * Both accounts have the same external ID, each on its own server. So a move
  * that is tried again, or goes back, finds the account it made before.
@@ -42,6 +43,9 @@ class ServiceMover
     private const COMPLETE_SECONDS = 900;
 
     private const FINISHED = ['done', 'skipped'];
+
+    /** In this order: mail needs its website there, and puts its key in the DNS records. */
+    private const KINDS = ['website', 'dns', 'mail'];
 
     public function __construct(private readonly ServiceManager $services, private readonly ServerPicker $picker) {}
 
@@ -126,14 +130,19 @@ class ServiceMover
         return $transfer;
     }
 
-    /** After a failure it goes on with the websites that are left; after a finished copy it copies all again. */
-    public function runAgain(ServiceTransfer $transfer): void
+    /**
+     * After a failure it goes on with what is left; after a finished copy it
+     * copies all again. Only the mail then: that adds what came in since, and
+     * leaves websites alone that may be in use on the new server already.
+     */
+    public function runAgain(ServiceTransfer $transfer, bool $onlyMail = false): void
     {
-        $this->services->exclusively($transfer->service, function (Service $service) use ($transfer): void {
-            $this->mustHaveStatus($transfer, TransferStatus::Failed, TransferStatus::Review);
+        $this->services->exclusively($transfer->service, function (Service $service) use ($transfer, $onlyMail): void {
+            $this->mustHaveStatus($transfer, ...($onlyMail ? [TransferStatus::Review] : [TransferStatus::Failed, TransferStatus::Review]));
             $this->mustBeMovable($service);
-            $sites = $transfer->status === TransferStatus::Review || $transfer->sites === null ? null
-                : array_map(fn (array $site) => in_array($site['status'], self::FINISHED, true) ? $site : $this->unstarted($site), $transfer->sites);
+            $isFinished = fn (array $site): bool => $onlyMail ? $site['status'] === 'skipped' || ($site['kind'] ?? 'website') !== 'mail' : in_array($site['status'], self::FINISHED, true);
+            $sites = ($transfer->status === TransferStatus::Review && ! $onlyMail) || $transfer->sites === null ? null
+                : array_map(fn (array $site) => $isFinished($site) ? $site : $this->unstarted($site), $transfer->sites);
             $transfer->update(['status' => TransferStatus::Running, 'error' => null, 'sites' => $sites]);
         });
         RunServiceTransfer::dispatch($transfer);
@@ -275,7 +284,9 @@ class ServiceMover
     {
         $owner = $service->panel_user_id ?? throw new BillingException(__('It is not known which dPanel user this hosting has, so its websites cannot be found.'));
         $source = $this->from($transfer);
-        $details = array_column($source->migrationInventory(), null, 'domain');
+        $inventory = $source->migrationInventory();
+        $details = array_column($inventory['websites'], null, 'domain');
+        $kinds = array_intersect((array) ($source->migrationHandshake()['kinds'] ?? []), (array) ($this->to($transfer)->migrationHandshake()['kinds'] ?? []));
         $there = array_column($this->to($transfer)->websites(), 'owner_id', 'domain');
 
         $sites = [];
@@ -293,11 +304,11 @@ class ServiceMover
             $databases = count((array) ($detail['databases'] ?? []));
             $sites[] = [
                 'domain' => $domain,
+                'kind' => 'website',
                 'type' => ($website['type'] ?? '') === 'sub' ? 'sub' : 'main',
                 'parent_domain' => $detail['parent_domain'] ?? null,
                 'php_version' => $website['php_version'] ?? null,
                 'manage_dns' => (bool) ($website['manage_dns'] ?? false),
-                'mailboxes' => (int) ($detail['mailboxes'] ?? 0),
                 'status' => $isSupported ? 'waiting' : 'skipped',
                 'note' => match (true) {
                     ! $isSupported => (string) ($detail['unsupported_reason'] ?? 'dPanel cannot copy this website.'),
@@ -305,10 +316,59 @@ class ServiceMover
                     default => null,
                 },
             ];
+            $mailboxes = (int) ($detail['mailboxes'] ?? 0);
+            if ($detail['has_mail'] ?? $mailboxes > 0) {
+                $sites[] = $this->extra('mail', $domain, match (true) {
+                    ! in_array('mail', $kinds, true) => "dPanel is too old on one of the servers to copy mail. Update both and copy again, or move the {$mailboxes} mailboxes by hand.",
+                    ! $isSupported => 'The website must be on the new server first. Make it there, then move the mail by hand.',
+                    default => null,
+                });
+            }
         }
+        array_push($sites, ...$this->dnsZones($inventory['dns_zones'], $sites, $owner, in_array('dns', $kinds, true)));
         // A subdomain needs its main website to be there.
-        usort($sites, fn (array $a, array $b) => [$a['type'], $a['domain']] <=> [$b['type'], $b['domain']]);
+        $place = fn (array $site): array => [array_search($site['kind'], self::KINDS, true), $site['type'], $site['domain']];
+        usort($sites, fn (array $a, array $b) => $place($a) <=> $place($b));
         $this->save($transfer, ['sites' => $sites]);
+    }
+
+    /**
+     * The zones of the account, also those without a website.
+     *
+     * @param  list<array<mixed>>  $zones
+     * @param  list<Site>  $sites
+     * @return list<Site>
+     */
+    private function dnsZones(array $zones, array $sites, int $owner, bool $canCopy): array
+    {
+        $domains = array_column(array_filter($sites, fn (array $site) => ($site['kind'] ?? null) === 'website' && $site['type'] === 'main'), 'domain');
+        if (! $canCopy) {
+            // It may not say which zones there are.
+            return array_map(fn (string $domain) => $this->extra('dns', $domain, 'dPanel is too old on one of the servers to copy DNS records. Update both and copy again, or add them by hand if this domain uses the DNS of the old server.'), $domains);
+        }
+        $all = array_column($sites, 'domain');
+        $found = [];
+        foreach ($zones as $zone) {
+            $domain = (string) ($zone['domain'] ?? '');
+            if ($domain !== '' && (($zone['owner_id'] ?? null) === $owner || in_array($domain, $all, true))) {
+                $found[] = $this->extra('dns', $domain);
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * @param  'dns'|'mail'  $kind
+     * @param  string|null  $problem  why it cannot be copied
+     * @return Site
+     */
+    private function extra(string $kind, string $domain, ?string $problem = null): array
+    {
+        return [
+            'kind' => $kind, 'domain' => $domain, 'type' => 'main', 'parent_domain' => null, 'php_version' => null, 'manage_dns' => false,
+            'status' => $problem === null ? 'waiting' : 'skipped', 'note' => $problem,
+        ];
     }
 
     /** @param Site $site */
@@ -316,9 +376,10 @@ class ServiceMover
     {
         $source = $this->from($transfer);
         $target = $this->to($transfer);
+        $kind = $site['kind'] ?? 'website';
 
         if (! isset($site['export_id'])) {
-            $export = $source->startExport($site['domain']);
+            $export = $source->startExport($kind, $site['domain']);
             $this->saveSite($transfer, $index, ['status' => 'packing', 'export_id' => $this->id($export), 'since' => time()] + $site);
 
             return self::POLL_SECONDS;
@@ -327,13 +388,13 @@ class ServiceMover
         if (! isset($site['upload_id'])) {
             $export = $source->export($site['export_id']);
             if (($export['status'] ?? null) === 'failed') {
-                throw new BillingException(__('The old server could not pack :domain: :problem', ['domain' => $site['domain'], 'problem' => (string) ($export['message'] ?? '')]));
+                throw new BillingException(__('The old server could not pack :domain: :problem', ['domain' => $this->name($site), 'problem' => (string) ($export['message'] ?? '')]));
             }
             if (($export['status'] ?? null) !== 'ready') {
                 return $this->wait($site);
             }
             $upload = $target->startUpload([
-                'kind' => 'website',
+                'kind' => $kind,
                 'size' => (int) ($export['size'] ?? 0),
                 'total' => (int) ($export['total'] ?? 0),
                 'sha256' => (string) ($export['sha256'] ?? ''),
@@ -341,10 +402,9 @@ class ServiceMover
                     'domain' => $site['domain'], 'type' => $site['type'], 'parent_domain' => $site['parent_domain'],
                     'php_version' => $site['php_version'], 'owner_email' => $transfer->panel_email,
                 ], fn (?string $value) => $value !== null),
-                'options' => ['manage_dns' => $site['manage_dns']],
+                ...($kind === 'website' ? ['options' => ['manage_dns' => $site['manage_dns']]] : []),
             ]);
-            $note = trim($site['note'].' '.(is_string($export['warning'] ?? null) ? $export['warning'] : ''));
-            $site = ['status' => 'copying', 'upload_id' => $this->id($upload), 'total' => (int) ($export['total'] ?? 0), 'next' => 0, 'note' => $note === '' ? null : mb_substr($note, 0, 500)] + $site;
+            $site = ['status' => 'copying', 'upload_id' => $this->id($upload), 'total' => (int) ($export['total'] ?? 0), 'next' => 0, 'note' => $this->note($site, [$export['warning'] ?? null])] + $site;
             $this->saveSite($transfer, $index, $site);
 
             return 0;
@@ -381,13 +441,14 @@ class ServiceMover
         $upload = $target->upload($site['upload_id']);
         switch ($upload['status'] ?? null) {
             case 'completed':
-                $this->saveSite($transfer, $index, ['status' => 'done'] + $site);
+                $warnings = $upload['result']['warnings'] ?? null;
+                $this->saveSite($transfer, $index, ['status' => 'done', 'note' => $this->note($site, is_array($warnings) ? $warnings : [])] + $site);
                 // Else dPanel removes it itself after a day.
                 rescue(fn () => $source->deleteExport($site['export_id']), report: false);
 
                 return 0;
             case 'failed':
-                throw new BillingException(__('The new server could not import :domain: :problem', ['domain' => $site['domain'], 'problem' => (string) ($upload['message'] ?? '')]));
+                throw new BillingException(__('The new server could not import :domain: :problem', ['domain' => $this->name($site), 'problem' => (string) ($upload['message'] ?? '')]));
             case 'uploading':
                 if (time() - $site['completed_at'] > self::COMPLETE_SECONDS) {
                     // The request never arrived, or was cut off: ask again.
@@ -403,7 +464,7 @@ class ServiceMover
     {
         $owners = array_column($this->to($transfer)->websites(), 'owner_id', 'domain');
         foreach ($transfer->sites ?? [] as $site) {
-            if ($site['status'] === 'done' && ($owners[$site['domain']] ?? null) !== $transfer->panel_user_id) {
+            if ($site['status'] === 'done' && ($site['kind'] ?? 'website') === 'website' && ($owners[$site['domain']] ?? null) !== $transfer->panel_user_id) {
                 throw new BillingException(__(':domain was copied, but it is not in the account of the customer on the new server. Assign it in dPanel, then try again.', ['domain' => $site['domain']]));
             }
         }
@@ -413,10 +474,33 @@ class ServiceMover
     private function wait(array $site): int
     {
         if (time() - ($site['since'] ?? time()) > self::WAIT_HOURS * 3600) {
-            throw new BillingException(__('dPanel is not ready with :domain after :hours hours. Check its queue worker.', ['domain' => $site['domain'], 'hours' => self::WAIT_HOURS]));
+            throw new BillingException(__('dPanel is not ready with :domain after :hours hours. Check its queue worker.', ['domain' => $this->name($site), 'hours' => self::WAIT_HOURS]));
         }
 
         return self::POLL_SECONDS;
+    }
+
+    /** @param Site $site */
+    private function name(array $site): string
+    {
+        return match ($site['kind'] ?? 'website') {
+            'dns' => __('the DNS records of :domain', ['domain' => $site['domain']]),
+            'mail' => __('the mail of :domain', ['domain' => $site['domain']]),
+            default => $site['domain'],
+        };
+    }
+
+    /**
+     * What dPanel says the staff must know, after what is there already.
+     *
+     * @param  Site  $site
+     * @param  array<mixed>  $warnings
+     */
+    private function note(array $site, array $warnings): ?string
+    {
+        $note = trim(implode(' ', [$site['note'], ...array_filter($warnings, is_string(...))]));
+
+        return $note === '' ? null : mb_substr($note, 0, 2000);
     }
 
     /**
@@ -426,6 +510,10 @@ class ServiceMover
     private function unstarted(array $site): array
     {
         unset($site['export_id'], $site['upload_id'], $site['total'], $site['next'], $site['completed_at'], $site['since']);
+        if (($site['kind'] ?? 'website') !== 'website') {
+            // Only warnings of the last time.
+            $site['note'] = null;
+        }
 
         return ['status' => 'waiting'] + $site;
     }

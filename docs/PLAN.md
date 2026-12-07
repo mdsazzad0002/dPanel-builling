@@ -19,12 +19,19 @@ email template। দিনগুলো admin-এর Automation পাতা থ
 
 Transfer (7 ডিসেম্বর 2026), শুধু admin-এর জন্য:
 
-- **Hosting ও data transfer:** এক dPanel server থেকে আরেকটায় website ও database copy।
+- **Hosting ও data transfer:** এক dPanel server থেকে আরেকটায় website, database, DNS
+  record ও mailbox (mail সহ) copy।
   Admin দেখে confirm করলে service নতুন server-এ যায় ও পুরোনো account বন্ধ হয়
   (`app/Services/Provisioning/ServiceMover.php`)। দুই server-এর API token dPanel admin-এর
   হতে হবে, scope `websites:read` এবং পুরোনোটায় `migration:read`, নতুনটায়
-  `migration:write`। Mailbox, হাতে যোগ করা DNS record, FTP, cron, SSL ও Node/Python/Docker
-  app copy হয় না; এক website-এর একটাই database যায়। VPS সরানো যায় না।
+  `migration:write`। FTP, cron, SSL ও Node/Python/Docker app copy হয় না; এক website-এর
+  একটাই database যায়। VPS সরানো যায় না।
+- **DNS ও mail copy:** দুই server-এই নতুন dPanel ও dRust লাগে (migration API-র `dns` ও
+  `mail` package)। পুরোনো হলে website যায়, বাকিটা তালিকায় "Not copied" দেখায়। নতুন server
+  DNS zone বানিয়ে পুরোনো server-এর IP ও mail host-এর জায়গায় নিজেরটা বসায়; nameserver ও
+  DKIM key নিজের রাখে। Mailbox-এর password-এর শুধু hash যায়: mail app-এ password একই
+  থাকে, dPanel-এর webmail-এর জন্য একবার password দিতে হয়। DNS বদলের পরে পুরোনো server-এ
+  আসা mail "Copy new mail" দিয়ে আনা যায়; তাতে website বদলায় না।
 - **User transfer:** hosting আরেক customer-এর নামে দেওয়া। Domain সাথে যায় না।
 - **Server revoke:** নতুন order বন্ধ, সব hosting সরানো, তারপর credential মুছে server বাদ।
 

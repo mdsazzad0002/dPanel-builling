@@ -15,7 +15,7 @@ trait PresentsTransfers
             'to' => $transfer->toServer?->name,
             // Null while the websites are still looked up.
             'sites' => $transfer->sites === null ? null : array_map(fn (array $site) => [
-                'domain' => $site['domain'], 'status' => $site['status'], 'note' => $site['note'], 'mailboxes' => $site['mailboxes'],
+                'kind' => $site['kind'] ?? 'website', 'domain' => $site['domain'], 'status' => $site['status'], 'note' => $site['note'],
                 'percent' => ($site['total'] ?? 0) > 0 ? intdiv(100 * ($site['next'] ?? 0), $site['total']) : null,
             ], $transfer->sites),
             // The account that is not used and could not be closed.

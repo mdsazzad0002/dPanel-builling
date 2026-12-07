@@ -233,6 +233,8 @@ const textarea =
                         to show CPU, memory, disk and services. To move hosting
                         between servers it needs websites:read and, on the old
                         server, migration:read; on the new one, migration:write.
+                        Mail and DNS records are copied only when both servers
+                        have a dPanel that can do that.
                     </p>
                     <InputError :message="errors.api_token" />
                 </div>

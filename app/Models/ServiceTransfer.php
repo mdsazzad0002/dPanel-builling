@@ -14,7 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Hosting on its way from one dPanel server to another. Only
  * App\Services\Provisioning\ServiceMover changes it.
  *
- * @phpstan-type Site array{domain: string, type: string, parent_domain: string|null, php_version: string|null, manage_dns: bool, mailboxes: int, status: 'waiting'|'packing'|'copying'|'importing'|'done'|'skipped', note: string|null, export_id?: string, upload_id?: string, total?: int, next?: int, completed_at?: int|null, since?: int}
+ * A site is one thing to copy: a website, the DNS records or the mail of a
+ * domain. Moves from before DNS and mail were copied have no kind.
+ *
+ * @phpstan-type Site array{kind?: 'website'|'dns'|'mail', domain: string, type: string, parent_domain: string|null, php_version: string|null, manage_dns: bool, status: 'waiting'|'packing'|'copying'|'importing'|'done'|'skipped', note: string|null, export_id?: string, upload_id?: string, total?: int, next?: int, completed_at?: int|null, since?: int}
  *
  * @property int $id
  * @property int $service_id

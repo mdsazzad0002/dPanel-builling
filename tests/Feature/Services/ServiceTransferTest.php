@@ -36,7 +36,7 @@ class ServiceTransferTest extends BillingTestCase
 
     private Service $service;
 
-    /** @var array<string, array{accounts: array<string, array<string, mixed>>, websites: array<string, array<string, mixed>>, role: string, scopes: list<string>, chunk: int}> by host */
+    /** @var array<string, array{accounts: array<string, array<string, mixed>>, websites: array<string, array<string, mixed>>, zones: array<string, array{owner_id: int, content: string}>, mail: array<string, string>, kinds: list<string>, role: string, scopes: list<string>, chunk: int}> by host */
     private array $panels;
 
     /** @var array<string, array<string, mixed>> exports and uploads by ID */
@@ -57,7 +57,7 @@ class ServiceTransferTest extends BillingTestCase
         $this->new = $this->addServer(['name' => 'New', 'url' => 'https://new.test']);
         $this->service = $this->hosting($this->client);
 
-        $panel = ['accounts' => [], 'websites' => [], 'role' => 'admin', 'scopes' => self::SCOPES, 'chunk' => 4];
+        $panel = ['accounts' => [], 'websites' => [], 'zones' => [], 'mail' => [], 'kinds' => ['website', 'files', 'panel', 'mail', 'dns'], 'role' => 'admin', 'scopes' => self::SCOPES, 'chunk' => 4];
         $this->panels = ['old.test' => $panel, 'new.test' => $panel];
         $this->panels['old.test']['accounts'][$this->service->external_id] = ['user_id' => 7, 'email' => $this->client->email, 'status' => 'active', 'delete_after' => null];
         $this->panels['old.test']['websites'] = [
@@ -66,6 +66,12 @@ class ServiceTransferTest extends BillingTestCase
             'other.test' => $this->website(8, ['content' => 'of somebody else']),
             'shop.test' => $this->website(7, ['content' => 'files and database', 'mailboxes' => 2, 'databases' => ['a', 'b'], 'manage_dns' => true]),
         ];
+        $this->panels['old.test']['zones'] = [
+            'other.test' => ['owner_id' => 8, 'content' => 'of somebody else'],
+            'parked.test' => ['owner_id' => 7, 'content' => 'parked records'],
+            'shop.test' => ['owner_id' => 7, 'content' => 'shop records'],
+        ];
+        $this->panels['old.test']['mail'] = ['other.test' => 'of somebody else', 'shop.test' => 'two letters'];
         Http::fake(fn (Request $request) => $this->panel($request));
         $this->actingAs($this->admin);
     }
@@ -128,9 +134,16 @@ class ServiceTransferTest extends BillingTestCase
         $data = match (true) {
             $path === 'me' => ['user' => ['role' => $panel['role']], 'token' => ['usable_scopes' => $panel['scopes']]],
             $path === 'websites' => $list(fn (string $domain, array $site) => ['domain' => $domain] + $site),
-            $path === 'migration/handshake' => ['chunk_size' => $panel['chunk']],
-            $path === 'migration/inventory' => ['websites' => $list(fn (string $domain, array $site) => ['domain' => $domain] + $site)],
-            $path === 'migration/exports' => $this->package(['status' => 'queued', 'content' => $panel['websites'][$request['domain']]['content']]),
+            $path === 'migration/handshake' => ['chunk_size' => $panel['chunk'], 'kinds' => $panel['kinds']],
+            $path === 'migration/inventory' => [
+                'websites' => $list(fn (string $domain, array $site) => ['domain' => $domain, 'has_mail' => isset($panel['mail'][$domain])] + $site),
+                'dns_zones' => array_map(fn (string $domain, array $zone) => ['domain' => $domain, 'owner_id' => $zone['owner_id']], array_keys($panel['zones']), $panel['zones']),
+            ],
+            $path === 'migration/exports' => $this->package(['status' => 'queued', 'content' => match ($request['kind']) {
+                'website' => $panel['websites'][$request['domain']]['content'],
+                'dns' => $panel['zones'][$request['domain']]['content'],
+                'mail' => $panel['mail'][$request['domain']],
+            }]),
             $path === 'migration/uploads' => $this->package(['status' => 'uploading', 'parts' => []] + $request->data()),
             str_ends_with($path, '/complete') => $this->import($panel, explode('/', $path)[2]),
             $request->method() === 'DELETE' => [],
@@ -202,10 +215,22 @@ class ServiceTransferTest extends BillingTestCase
         $content = implode('', $package['parts']);
         $this->assertSame($package['sha256'], hash('sha256', $content));
         $site = $package['site'];
+        $owner = collect($panel['accounts'])->firstWhere('email', $site['owner_email'])['user_id'] ?? 1;
+        if ($package['kind'] !== 'website') {
+            if ($package['kind'] === 'dns') {
+                $panel['zones'][$site['domain']] = ['owner_id' => $owner, 'content' => $content];
+            } else {
+                // As dPanel: the website first, and the zone for the key.
+                $this->assertArrayHasKey($site['domain'], $panel['websites']);
+                $this->assertArrayHasKey($site['domain'], $panel['zones']);
+                $panel['mail'][$site['domain']] = $content;
+            }
+
+            return $this->packages[$id] = ['status' => 'completed', 'result' => ['warnings' => $package['kind'] === 'dns' ? ["{$site['domain']} has one odd record."] : []]] + $package;
+        }
         if ($site['type'] === 'sub') {
             $this->assertArrayHasKey($site['parent_domain'], $panel['websites']);
         }
-        $owner = collect($panel['accounts'])->firstWhere('email', $site['owner_email'])['user_id'] ?? 1;
         $panel['websites'][$site['domain']] = $this->website($owner, ['type' => $site['type'], 'parent_domain' => $site['parent_domain'] ?? null, 'content' => $content, 'manage_dns' => $package['options']['manage_dns']]);
 
         return $this->packages[$id] = ['status' => 'completed'] + $package;
@@ -277,9 +302,9 @@ class ServiceTransferTest extends BillingTestCase
 
         $this->get(route('admin.services.show', $this->service))->assertInertia(fn (Assert $page) => $page
             ->where('transfer.status', 'review')->where('transfer.from', 'Old')->where('transfer.to', 'New')
-            ->has('transfer.sites', 3)
-            ->where('transfer.sites.0', ['domain' => 'node.test', 'status' => 'skipped', 'note' => 'Node apps are not copied yet.', 'mailboxes' => 0, 'percent' => null])
-            ->where('transfer.sites.1', ['domain' => 'shop.test', 'status' => 'done', 'note' => 'It has 2 databases; dPanel copies only one of them.', 'mailboxes' => 2, 'percent' => 100])
+            ->has('transfer.sites', 6)
+            ->where('transfer.sites.0', ['kind' => 'website', 'domain' => 'node.test', 'status' => 'skipped', 'note' => 'Node apps are not copied yet.', 'percent' => null])
+            ->where('transfer.sites.1', ['kind' => 'website', 'domain' => 'shop.test', 'status' => 'done', 'note' => 'It has 2 databases; dPanel copies only one of them.', 'percent' => 100])
             ->where('can.move', false)->where('can.change_owner', false)->where('can.terminate', false));
         $this->get(route('admin.transfers.index', ['filter' => 'attention', 'search' => 'shop.test']))
             ->assertInertia(fn (Assert $page) => $page->component('admin/transfers/Index')->has('transfers.data', 1)->where('staff_todo.transfers', 1));
@@ -392,19 +417,65 @@ class ServiceTransferTest extends BillingTestCase
         $transfer = $this->start();
         $this->broken['new.test /api/v1/migration/uploads/package-3'] = [422, 'The disk is full.'];
         $this->assertSame(TransferStatus::Failed, $this->work($transfer)->status);
-        $this->assertSame(['skipped', 'done', 'importing'], array_column($transfer->sites ?? [], 'status'));
+        $this->assertSame(['skipped', 'done', 'importing', 'waiting', 'waiting', 'waiting'], array_column($transfer->sites ?? [], 'status'));
 
         $this->broken = [];
         $this->calls = [];
         $this->post(route('admin.transfers.again', $transfer))->assertSessionHasNoErrors();
         $this->assertSame(TransferStatus::Review, $this->work($transfer)->status);
-        $this->assertCount(1, array_filter($this->calls, fn (string $call) => $call === 'old.test POST /api/v1/migration/exports'));
+        // The subdomain, two zones and the mail; not shop.test again.
+        $this->assertCount(4, array_filter($this->calls, fn (string $call) => $call === 'old.test POST /api/v1/migration/exports'));
 
         // What changed since then comes along when it is copied again.
         $this->panels['old.test']['websites']['shop.test']['content'] = 'a new order';
         $this->post(route('admin.transfers.again', $transfer))->assertSessionHasNoErrors();
         $this->assertSame(TransferStatus::Review, $this->work($transfer)->status);
         $this->assertSame('a new order', $this->panels['new.test']['websites']['shop.test']['content']);
+    }
+
+    public function test_dns_records_and_mail_of_the_account_are_copied_after_its_websites(): void
+    {
+        $transfer = $this->work($this->start());
+
+        $this->assertSame(TransferStatus::Review, $transfer->status, (string) $transfer->error);
+        $this->assertSame(['dns parked.test', 'dns shop.test', 'mail shop.test'], array_map(fn (array $site) => ($site['kind'] ?? '').' '.$site['domain'], array_slice($transfer->sites ?? [], 3)));
+        $this->assertSame(['parked.test' => ['owner_id' => 70, 'content' => 'parked records'], 'shop.test' => ['owner_id' => 70, 'content' => 'shop records']], $this->panels['new.test']['zones']);
+        $this->assertSame(['shop.test' => 'two letters'], $this->panels['new.test']['mail']);
+        $this->assertSame('shop.test has one odd record.', $transfer->sites[4]['note'] ?? null);
+    }
+
+    public function test_only_new_mail_can_be_copied_while_the_websites_are_used_on_the_new_server(): void
+    {
+        $transfer = $this->start();
+        $this->post(route('admin.transfers.again', $transfer), ['only_mail' => '1'])->assertSessionHasErrors('service');
+        $this->work($transfer);
+        $this->panels['new.test']['websites']['shop.test']['content'] = 'an order on the new server';
+        $this->panels['old.test']['mail']['shop.test'] = 'three letters';
+
+        $this->post(route('admin.transfers.again', $transfer), ['only_mail' => '1'])->assertSessionHasNoErrors();
+
+        $this->assertSame(TransferStatus::Review, $this->work($transfer)->status);
+        $this->assertSame('three letters', $this->panels['new.test']['mail']['shop.test']);
+        $this->assertSame('an order on the new server', $this->panels['new.test']['websites']['shop.test']['content']);
+    }
+
+    public function test_an_older_dpanel_still_moves_websites_and_the_rest_is_listed_as_not_copied(): void
+    {
+        $this->panels['new.test']['kinds'] = ['website', 'files', 'panel'];
+
+        $transfer = $this->work($this->start());
+
+        $this->assertSame(TransferStatus::Review, $transfer->status);
+        $this->assertSame([[], []], [$this->panels['new.test']['zones'], $this->panels['new.test']['mail']]);
+        $left = array_slice($transfer->sites ?? [], 3);
+        $this->assertSame(['dns node.test skipped', 'dns shop.test skipped', 'mail shop.test skipped'], array_map(fn (array $site) => "{$site['kind']} {$site['domain']} {$site['status']}", $left));
+        $this->assertStringContainsString('2 mailboxes by hand', (string) $left[2]['note']);
+
+        // Once dPanel is updated the same move takes them along.
+        $this->panels['new.test']['kinds'] = $this->panels['old.test']['kinds'];
+        $this->post(route('admin.transfers.again', $transfer))->assertSessionHasNoErrors();
+        $this->work($transfer);
+        $this->assertSame(['shop.test'], array_keys($this->panels['new.test']['mail']));
     }
 
     public function test_lost_jobs_are_queued_again(): void

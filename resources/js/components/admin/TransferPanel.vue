@@ -24,9 +24,11 @@ const props = defineProps<{ transfer: TransferRow }>();
 const isOpen = computed(() =>
     ['running', 'failed', 'review'].includes(props.transfer.status),
 );
-const mailboxes = computed(() =>
-    (props.transfer.sites ?? []).reduce((sum, site) => sum + site.mailboxes, 0),
-);
+const has = (kind: 'dns' | 'mail', status: 'done' | 'skipped') =>
+    (props.transfer.sites ?? []).some(
+        (site) => site.kind === kind && site.status === status,
+    );
+const copiedMail = computed(() => has('mail', 'done'));
 const dialog = ref<'confirm' | 'cancel' | null>(null);
 const closeDialog = () => (dialog.value = null);
 const onOpenChange = (open: boolean) => {
@@ -42,6 +44,7 @@ watch(
     { immediate: true },
 );
 
+const kindLabels = { website: '', dns: 'DNS records', mail: 'Mail' };
 const siteLabels = {
     waiting: 'Waiting',
     packing: 'Being packed on the old server',
@@ -112,6 +115,21 @@ const siteLabels = {
                         }}
                     </Button>
                 </Form>
+                <Form
+                    v-if="transfer.status === 'review' && copiedMail"
+                    v-bind="again.form(transfer.id)"
+                    v-slot="{ processing }"
+                >
+                    <input type="hidden" name="only_mail" value="1" />
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        :disabled="processing"
+                    >
+                        <Spinner v-if="processing" />
+                        Copy new mail
+                    </Button>
+                </Form>
                 <Button
                     v-if="isOpen"
                     variant="outline"
@@ -149,19 +167,24 @@ const siteLabels = {
                 v-else-if="!transfer.sites.length"
                 class="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"
             >
-                This account has no websites, so nothing was copied. Look in
-                dPanel on the old server whether that is right.
+                This account has no websites or DNS zones, so nothing was
+                copied. Look in dPanel on the old server whether that is right.
             </p>
             <ul v-else class="mt-4 divide-y border-t">
                 <li
                     v-for="site in transfer.sites"
-                    :key="site.domain"
+                    :key="`${site.kind} ${site.domain}`"
                     class="py-3 last:pb-0"
                 >
                     <div class="flex flex-wrap justify-between gap-x-6 gap-y-1">
-                        <span class="font-medium wrap-anywhere">{{
-                            site.domain
-                        }}</span>
+                        <span class="wrap-anywhere">
+                            <span class="font-medium">{{ site.domain }}</span>
+                            <span
+                                v-if="kindLabels[site.kind]"
+                                class="ml-2 text-muted-foreground"
+                                >{{ kindLabels[site.kind] }}</span
+                            >
+                        </span>
                         <span
                             :class="
                                 site.status === 'skipped'
@@ -180,14 +203,6 @@ const siteLabels = {
                         class="mt-1 wrap-anywhere text-muted-foreground"
                     >
                         {{ site.note }}
-                    </p>
-                    <p
-                        v-if="site.mailboxes"
-                        class="mt-1 text-amber-800 dark:text-amber-300"
-                    >
-                        {{ site.mailboxes }}
-                        {{ site.mailboxes === 1 ? 'mailbox' : 'mailboxes' }} to
-                        copy by hand
                     </p>
                 </li>
             </ul>
@@ -214,11 +229,19 @@ const siteLabels = {
                         Changes since the copy, such as new orders in a shop,
                         are not on it. Copy again if there are any.
                     </li>
-                    <li>The DNS of the domains points to the new server.</li>
-                    <li v-if="mailboxes">
-                        The {{ mailboxes }}
-                        {{ mailboxes === 1 ? 'mailbox is' : 'mailboxes are' }}
-                        on the new server, with the mail.
+                    <li>
+                        The domains use the new server: its nameservers, or its
+                        address where the DNS is somewhere else.
+                    </li>
+                    <li v-if="copiedMail">
+                        Mail that still came in on the old server is copied too:
+                        use Copy new mail after the DNS has changed. Passwords
+                        stay the same, but webmail in dPanel opens only after
+                        the customer has set the password there once.
+                    </li>
+                    <li v-if="has('mail', 'skipped') || has('dns', 'skipped')">
+                        What could not be copied, as the list says, is on the
+                        new server.
                     </li>
                 </ul>
                 <div class="space-y-2">

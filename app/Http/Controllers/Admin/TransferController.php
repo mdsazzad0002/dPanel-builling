@@ -64,11 +64,12 @@ class TransferController extends Controller
         return $this->done($service, __('The websites are being copied. The hosting keeps working on the old server.'));
     }
 
-    public function again(ServiceTransfer $transfer): RedirectResponse
+    public function again(Request $request, ServiceTransfer $transfer): RedirectResponse
     {
-        $this->attempt(fn () => $this->mover->runAgain($transfer));
+        $onlyMail = $request->boolean('only_mail');
+        $this->attempt(fn () => $this->mover->runAgain($transfer, $onlyMail));
 
-        return $this->done($transfer->service, __('The websites are being copied.'));
+        return $this->done($transfer->service, $onlyMail ? __('New mail is being copied.') : __('The websites are being copied.'));
     }
 
     public function confirm(Request $request, ServiceTransfer $transfer): RedirectResponse

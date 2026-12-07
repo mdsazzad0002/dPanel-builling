@@ -13,9 +13,10 @@ export type TransferRow = {
     /** Null when the server was removed. */
     from: string | null;
     to: string | null;
-    /** Null while they are looked up. */
+    /** What is copied. Null while it is looked up. */
     sites:
         | {
+              kind: 'website' | 'dns' | 'mail';
               domain: string;
               status:
                   | 'waiting'
@@ -25,7 +26,6 @@ export type TransferRow = {
                   | 'done'
                   | 'skipped';
               note: string | null;
-              mailboxes: number;
               percent: number | null;
           }[]
         | null;
