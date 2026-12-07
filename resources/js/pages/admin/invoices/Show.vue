@@ -117,6 +117,14 @@ const statusLabels: Record<PaymentStatus, string> = {
             <Button variant="outline" as-child
                 ><Link :href="showCustomer(customer_id)">Customer</Link></Button
             >
+            <Button variant="outline" as-child>
+                <a
+                    :href="pdf.url(invoice.id, { query: { print: 1 } })"
+                    target="_blank"
+                    rel="noopener"
+                    >Print</a
+                >
+            </Button>
             <Button variant="outline" as-child
                 ><a :href="pdf(invoice.id).url">Download PDF</a></Button
             >

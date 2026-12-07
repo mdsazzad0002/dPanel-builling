@@ -131,4 +131,12 @@ class CheckoutTest extends BillingTestCase
         $response = $this->actingAs($this->client)->get(route('invoices.pdf', $this->invoice()))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', (string) $response->getContent());
     }
+
+    public function test_the_invoice_comes_as_a_page_to_print(): void
+    {
+        $invoice = $this->invoice();
+        $invoice->update(['client' => [...$invoice->client, 'name' => 'করিম <b>']]);
+        $this->actingAs($this->client)->get(route('invoices.pdf', [$invoice, 'print' => 1]))->assertOk()->assertHeader('Content-Type', 'text/html; charset=UTF-8')
+            ->assertSee('করিম <b>')->assertSee('print()', false);
+    }
 }

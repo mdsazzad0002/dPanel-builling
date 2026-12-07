@@ -8,7 +8,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
+    <meta charset="utf-8">@if ($print)<meta name="viewport" content="width=device-width">@endif
     <title>Invoice {{ $invoice->number }}</title>
     <style>
         @page { margin: 18mm; }
@@ -22,7 +22,12 @@
         .lines th { border-bottom: 2px solid {{ $color }}; }
         .lines td { border-bottom: 1px solid #ddd; }
         .total td { font-weight: bold; font-size: 12pt; }
+        @if ($print)
+            body { font-family: system-ui, sans-serif; max-width: 174mm; margin: 24px auto; padding: 0 12px; }
+            @media print { body { max-width: none; margin: 0; padding: 0; } }
+        @endif
     </style>
+    @if ($print)<script>addEventListener('load', () => print())</script>@endif
 </head>
 <body>
     <table>

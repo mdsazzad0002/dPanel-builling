@@ -77,9 +77,19 @@ const message = computed(() => {
                 <Heading :title="`Invoice ${invoice.number}`" />
                 <InvoiceStatusBadge :invoice="invoice" />
             </div>
-            <Button variant="outline" as-child>
-                <a :href="pdf(invoice.id).url">Download PDF</a>
-            </Button>
+            <div class="flex gap-2">
+                <Button variant="outline" as-child>
+                    <a
+                        :href="pdf.url(invoice.id, { query: { print: 1 } })"
+                        target="_blank"
+                        rel="noopener"
+                        >Print</a
+                    >
+                </Button>
+                <Button variant="outline" as-child>
+                    <a :href="pdf(invoice.id).url">Download PDF</a>
+                </Button>
+            </div>
         </div>
 
         <p
