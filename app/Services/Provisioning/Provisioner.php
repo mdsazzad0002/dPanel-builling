@@ -3,6 +3,7 @@
 namespace App\Services\Provisioning;
 
 use App\Models\Service;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 
 /**
@@ -36,6 +37,9 @@ interface Provisioner
 
     /** @return CarbonImmutable|null until when it can still be restored; null when it is gone */
     public function terminate(Service $service): ?CarbonImmutable;
+
+    /** The panel account of an active service gets the name and email of another customer. */
+    public function changeOwner(Service $service, User $to): void;
 
     /** A link that logs the customer in to the panel of the service. */
     public function loginUrl(Service $service): string;

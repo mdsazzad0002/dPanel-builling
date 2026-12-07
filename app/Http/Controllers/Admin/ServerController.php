@@ -6,7 +6,6 @@ use App\Enums\ServerType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ServerRequest;
 use App\Models\IpAddress;
-use App\Models\OrderItem;
 use App\Models\Server;
 use App\Models\ServerCheck;
 use App\Models\ServerPackage;
@@ -15,6 +14,7 @@ use App\Services\Monitoring\ServerMonitor;
 use App\Services\Provisioning\PackageSync;
 use App\Services\Provisioning\ProvisioningException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -86,12 +86,18 @@ class ServerController extends Controller
         return $this->checked($server, $monitor, __('Server saved.'));
     }
 
-    public function destroy(Server $server): RedirectResponse
+    public function destroy(Request $request, Server $server): RedirectResponse
     {
-        if (OrderItem::holdingPlace()->where('server_id', $server->id)->exists()) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('Customers have hosting or open orders on this server, so it cannot be removed. Make it inactive to stop new orders.')]);
+        $problem = match (true) {
+            $server->isInUse() => __('Customers have hosting or open orders on this server, so it cannot be removed. Move them to another server first.'),
+            // Without its credentials nobody can restore or delete them from here.
+            $server->closedAccounts() > 0 && ! $request->boolean('forget_closed') => __('There are closed accounts on this server that can still be restored. Confirm that you do not need them.'),
+            default => null,
+        };
+        if ($problem !== null) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => $problem]);
 
-            return to_route('admin.servers.show', $server);
+            return to_route('admin.servers.revoke.show', $server);
         }
 
         $server->delete();

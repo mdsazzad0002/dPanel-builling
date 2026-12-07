@@ -3,6 +3,7 @@ import { Form, Head, Link, usePage } from '@inertiajs/vue3';
 import { RotateCcw, TriangleAlert } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import PageHeader from '@/components/admin/PageHeader.vue';
+import TransferPanel from '@/components/admin/TransferPanel.vue';
 import InputError from '@/components/InputError.vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
 import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
@@ -29,14 +30,17 @@ import { show as showInvoice } from '@/routes/admin/invoices';
 import { show as showServer } from '@/routes/admin/servers';
 import {
     index,
+    owner as changeOwner,
     plan as changePlan,
     restore,
     retry,
     suspend,
     terminate,
 } from '@/routes/admin/services';
+import { store as startTransfer } from '@/routes/admin/transfers';
 import type { InvoiceRow } from '@/types/billing';
 import type { ServiceRow } from '@/types/service';
+import type { TransferRow } from '@/types/transfer';
 
 const props = defineProps<{
     service: ServiceRow & {
@@ -67,7 +71,12 @@ const props = defineProps<{
         restore: boolean;
         terminate: boolean;
         change_plan: boolean;
+        change_owner: boolean;
+        move: boolean;
     };
+    /** The last move to another server. */
+    transfer: TransferRow | null;
+    targets: { id: number; name: string }[];
     has_open_upgrade: boolean;
     plans: { id: number; name: string; amount: number }[];
     invoices: InvoiceRow[];
@@ -91,7 +100,9 @@ const tabs = [
 ];
 
 const page = usePage();
-const dialog = ref<'plan' | 'suspend' | 'terminate' | null>(null);
+const dialog = ref<'plan' | 'move' | 'owner' | 'suspend' | 'terminate' | null>(
+    null,
+);
 const close = () => (dialog.value = null);
 const onOpenChange = (open: boolean) => {
     if (!open) {
@@ -123,6 +134,13 @@ const actionLabels: Record<string, string> = {
     plan_changed: 'Plan changed',
     upgraded: 'Upgraded',
     renewed: 'Renewed',
+    owner_changed: 'Given to another customer',
+    move_started: 'Move to another server started',
+    move_copied: 'Websites copied to the new server',
+    move_failed: 'Move stopped',
+    move_cancelled: 'Move cancelled',
+    moved: 'Moved to another server',
+    unused_closed: 'Unused account closed',
 };
 
 const control =
@@ -161,6 +179,15 @@ const textLink =
                 @click="dialog = 'plan'"
                 >Change plan</Button
             >
+            <Button v-if="can.move" variant="outline" @click="dialog = 'move'"
+                >Move to server</Button
+            >
+            <Button
+                v-if="can.change_owner"
+                variant="outline"
+                @click="dialog = 'owner'"
+                >Change customer</Button
+            >
             <Button
                 v-if="can.suspend"
                 variant="outline"
@@ -176,6 +203,11 @@ const textLink =
             >
         </PageHeader>
         <InputError role="alert" :message="page.props.errors.service" />
+        <TransferPanel
+            v-if="transfer"
+            :key="transfer.id"
+            :transfer="transfer"
+        />
 
         <section
             v-if="problems.length"
@@ -467,6 +499,137 @@ const textLink =
                     <Button type="submit" :disabled="processing">
                         <Spinner v-if="processing" />
                         Change plan
+                    </Button>
+                </DialogFooter>
+            </Form>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog :open="dialog === 'move'" @update:open="onOpenChange">
+        <DialogContent>
+            <DialogTitle>Move to another server</DialogTitle>
+            <DialogDescription>
+                Every website is copied with its database. The hosting keeps
+                working on {{ server?.name }} until you have checked the copy
+                and confirmed it.
+            </DialogDescription>
+            <p v-if="!targets.length" class="text-sm">
+                No other active dPanel server has the package
+                {{ service.package_slug }}. Make it there in dPanel, then sync
+                the packages of that server.
+            </p>
+            <Form
+                v-else
+                v-bind="startTransfer.form(service.id)"
+                class="space-y-6"
+                v-slot="{ errors, processing }"
+                @success="close"
+            >
+                <div class="grid gap-2">
+                    <Label for="server_id">New server</Label>
+                    <select
+                        id="server_id"
+                        name="server_id"
+                        required
+                        :class="control"
+                    >
+                        <option value="">Choose a server</option>
+                        <option
+                            v-for="item in targets"
+                            :key="item.id"
+                            :value="item.id"
+                        >
+                            {{ item.name }}
+                        </option>
+                    </select>
+                    <InputError :message="errors.server_id ?? errors.service" />
+                </div>
+                <div
+                    class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm"
+                >
+                    <p class="font-medium">dPanel does not copy</p>
+                    <ul class="mt-1 list-disc space-y-1 pl-5">
+                        <li>Mailboxes and the mail in them</li>
+                        <li>DNS records that were added by hand</li>
+                        <li>FTP accounts, cron jobs and SSL certificates</li>
+                        <li>Node, Python and Docker apps</li>
+                    </ul>
+                </div>
+                <DialogFooter class="gap-2">
+                    <DialogClose as-child>
+                        <Button variant="secondary" type="button"
+                            >Cancel</Button
+                        >
+                    </DialogClose>
+                    <Button type="submit" :disabled="processing">
+                        <Spinner v-if="processing" />
+                        Start copying
+                    </Button>
+                </DialogFooter>
+            </Form>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog :open="dialog === 'owner'" @update:open="onOpenChange">
+        <DialogContent>
+            <DialogTitle>Give to another customer</DialogTitle>
+            <DialogDescription>
+                {{ customer.name }} can no longer open this hosting. The paid
+                time goes to the new customer, who also gets the next invoice.
+                An unpaid invoice for it is cancelled.
+            </DialogDescription>
+            <Form
+                v-bind="changeOwner.form(service.id)"
+                class="space-y-6"
+                v-slot="{ errors, processing }"
+                @success="close"
+            >
+                <div class="grid gap-2">
+                    <Label for="email">Email of the new customer</Label>
+                    <Input
+                        id="email"
+                        name="email"
+                        type="email"
+                        maxlength="255"
+                        autocomplete="off"
+                        required
+                    />
+                    <p class="text-sm text-muted-foreground">
+                        They need an account here already.
+                    </p>
+                    <InputError :message="errors.email ?? errors.service" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="owner_note">Note (optional)</Label>
+                    <Input id="owner_note" name="note" maxlength="255" />
+                    <p class="text-sm text-muted-foreground">
+                        Kept in the history.
+                    </p>
+                    <InputError :message="errors.note" />
+                </div>
+                <p
+                    class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm"
+                >
+                    <template v-if="vps">
+                        The root password stays the same, and the old customer
+                        knows it. The new customer must change it.
+                    </template>
+                    <template v-else>
+                        Passwords stay the same, also one the old customer set
+                        in dPanel. Reset that one in dPanel; the new customer
+                        must change those of mailboxes, databases and FTP.
+                    </template>
+                    Domains are not given along.
+                </p>
+                <DialogFooter class="gap-2">
+                    <DialogClose as-child>
+                        <Button variant="secondary" type="button"
+                            >Cancel</Button
+                        >
+                    </DialogClose>
+                    <Button type="submit" :disabled="processing">
+                        <Spinner v-if="processing" />
+                        Change customer
                     </Button>
                 </DialogFooter>
             </Form>

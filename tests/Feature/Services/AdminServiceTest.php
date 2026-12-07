@@ -157,7 +157,7 @@ class AdminServiceTest extends BillingTestCase
             ->has('invoices', 1)->where('invoices.0.id', $invoice->id)
             ->where('events.0.by', $this->admin->name)
             ->where('events.1.by', 'System')
-            ->where('can', ['suspend' => false, 'restore' => false, 'terminate' => true, 'change_plan' => false]));
+            ->where('can', ['suspend' => false, 'restore' => false, 'terminate' => true, 'change_plan' => false, 'change_owner' => false, 'move' => false]));
     }
 
     /** @return array<string, array{ServiceStatus, list<string>}> */
@@ -166,7 +166,7 @@ class AdminServiceTest extends BillingTestCase
         return [
             'pending' => [ServiceStatus::Pending, []],
             'failed' => [ServiceStatus::Failed, ['terminate']],
-            'active' => [ServiceStatus::Active, ['suspend', 'terminate', 'change_plan']],
+            'active' => [ServiceStatus::Active, ['suspend', 'terminate', 'change_plan', 'change_owner', 'move']],
             'suspended' => [ServiceStatus::Suspended, ['restore', 'terminate', 'change_plan']],
             'terminated' => [ServiceStatus::Terminated, []],
         ];

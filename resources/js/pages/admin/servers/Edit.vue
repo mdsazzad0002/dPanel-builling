@@ -229,8 +229,10 @@ const textarea =
                         "
                     />
                     <p class="text-sm text-muted-foreground">
-                        Needs the health:read scope to show CPU, memory, disk
-                        and services.
+                        Make it as a dPanel administrator. It needs health:read
+                        to show CPU, memory, disk and services. To move hosting
+                        between servers it needs websites:read and, on the old
+                        server, migration:read; on the new one, migration:write.
                     </p>
                     <InputError :message="errors.api_token" />
                 </div>

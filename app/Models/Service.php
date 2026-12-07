@@ -52,7 +52,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Service extends Model
 {
     /** dPanel deletes once a day, so the email is free a little after `delete_after`. */
-    private const PURGE_DAYS = 2;
+    public const PURGE_DAYS = 2;
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -104,6 +104,12 @@ class Service extends Model
     public function events(): HasMany
     {
         return $this->hasMany(ServiceEvent::class);
+    }
+
+    /** @return HasMany<ServiceTransfer, $this> its moves to other servers */
+    public function transfers(): HasMany
+    {
+        return $this->hasMany(ServiceTransfer::class);
     }
 
     /** @return BelongsTo<Invoice, $this> the unpaid invoice it is suspended for */

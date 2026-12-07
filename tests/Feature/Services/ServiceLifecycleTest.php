@@ -685,7 +685,7 @@ class ServiceLifecycleTest extends BillingTestCase
     {
         $delete = fn () => $this->actingAs($this->admin)->delete(route('admin.servers.destroy', $this->server));
         $refused = function () use ($delete): void {
-            $delete()->assertRedirect(route('admin.servers.show', $this->server));
+            $delete()->assertRedirect(route('admin.servers.revoke.show', $this->server));
             $this->assertModelExists($this->server);
         };
 

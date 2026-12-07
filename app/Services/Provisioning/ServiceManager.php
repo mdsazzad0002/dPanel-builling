@@ -11,10 +11,12 @@ use App\Models\OrderItem;
 use App\Models\Plan;
 use App\Models\Server;
 use App\Models\Service;
+use App\Models\ServiceTransfer;
 use App\Models\User;
 use App\Notifications\ServiceChanged;
 use App\Services\Billing\BillingException;
 use App\Services\Billing\PaymentRecorder;
+use App\Services\Billing\ServerPicker;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +33,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ServiceManager
 {
-    public function __construct(private readonly PaymentRecorder $payments) {}
+    public function __construct(private readonly PaymentRecorder $payments, private readonly ServerPicker $picker) {}
 
     /** Does what a paid order item is for. Doing it twice changes nothing. */
     public function fulfil(OrderItem $item): void
@@ -99,6 +101,7 @@ class ServiceManager
     {
         $this->exclusively($service, function (Service $service) use ($staff, $note): void {
             $this->mustBe($service, ServiceStatus::Active, ServiceStatus::Suspended, ServiceStatus::Failed);
+            $this->mustNotMove($service);
 
             $deleteAfter = $this->provisioner($service)->terminate($service);
 
@@ -126,6 +129,43 @@ class ServiceManager
             $this->change($service, [
                 'plan_id' => $plan->id, 'plan_name' => $plan->name, 'package_slug' => $plan->package_slug, 'amount' => $price->amount,
             ], 'plan_changed', $staff, "{$service->plan_name} to {$plan->name}");
+        });
+    }
+
+    /**
+     * Gives the hosting to another customer. The paid time goes with it;
+     * invoices that are paid stay with the customer who paid them.
+     */
+    public function changeOwner(Service $service, User $to, User $staff, ?string $note): void
+    {
+        $this->exclusively($service, function (Service $service) use ($to, $staff, $note): void {
+            // dPanel reopens a suspended account when its email is changed.
+            $this->mustBe($service, ServiceStatus::Active);
+            $this->mustNotMove($service);
+            $from = $service->user;
+            if ($from->is($to)) {
+                throw new BillingException(__('This hosting already belongs to this customer.'));
+            }
+            // dPanel has one account for each email on a server.
+            if (! $service->isVps() && $this->picker->serversOf($to, $service)->contains($service->server_id)) {
+                throw new BillingException(__(':name already has an account, or an open order, on the same server.', ['name' => $to->name]));
+            }
+            foreach (array_filter([$this->openUpgrade($service), $this->openRenewal($service)]) as $item) {
+                $invoice = $item->order->status === OrderStatus::Paid ? null : Invoice::query()->where('order_id', $item->order_id)->first();
+                if ($invoice === null) {
+                    throw new BillingException(__('A paid order of this service is not done yet. Finish it first.'));
+                }
+                // With a payment on it this is refused. The new customer gets their own invoice.
+                $this->payments->cancel($invoice);
+            }
+
+            $this->provisioner($service)->changeOwner($service, $to);
+
+            $service->user_id = $to->id;
+            $service->setRelation('user', $to);
+            $this->change($service, [], 'owner_changed', $staff, mb_substr("{$from->email} to {$to->email}".($note === null ? '' : ". {$note}"), 0, 500));
+            $from->notify(new ServiceChanged($service, 'given'));
+            $to->notify(new ServiceChanged($service, 'received'));
         });
     }
 
@@ -294,6 +334,13 @@ class ServiceManager
         }
     }
 
+    private function mustNotMove(Service $service): void
+    {
+        if ($service->transfers()->tap(ServiceTransfer::open(...))->exists()) {
+            throw new BillingException(__('This hosting is being moved to another server. Confirm or cancel that first.'));
+        }
+    }
+
     private function provisioner(Service $service): Provisioner
     {
         $server = $service->server;
@@ -301,13 +348,16 @@ class ServiceManager
         return $server instanceof Server ? $server->provisioner() : throw new BillingException(__('The server of this service was removed.'));
     }
 
-    /** @param callable(Service): void $action gets the service as it is now */
-    private function exclusively(Service $service, callable $action): void
+    /**
+     * @template T
+     *
+     * @param  callable(Service): T  $action  gets the service as it is now
+     * @return T
+     */
+    public function exclusively(Service $service, callable $action): mixed
     {
         try {
-            Cache::lock("service:{$service->id}", 120)->block(5, function () use ($service, $action): void {
-                $action($service->refresh());
-            });
+            return Cache::lock("service:{$service->id}", 120)->block(5, fn () => $action($service->refresh()));
         } catch (LockTimeoutException) {
             throw new ProvisioningException('Another change of this service is still running. Try again in a minute.');
         }

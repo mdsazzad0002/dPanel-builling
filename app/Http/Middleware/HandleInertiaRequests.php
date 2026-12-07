@@ -9,6 +9,7 @@ use App\Models\Domain;
 use App\Models\Invoice;
 use App\Models\Plan;
 use App\Models\Service;
+use App\Models\ServiceTransfer;
 use App\Models\Setting;
 use App\Support\Branding;
 use Illuminate\Http\Request;
@@ -65,6 +66,7 @@ class HandleInertiaRequests extends Middleware
                 'services' => Service::query()->tap(Service::needingAttention(...))->count(),
                 'domains' => Domain::query()->tap(Domain::needingAttention(...))->count(),
                 'invoices' => Invoice::query()->tap(Invoice::toCheck(...))->count(),
+                'transfers' => ServiceTransfer::query()->tap(ServiceTransfer::needingAttention(...))->count(),
             ] : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

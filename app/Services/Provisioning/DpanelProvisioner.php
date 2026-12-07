@@ -4,6 +4,7 @@ namespace App\Services\Provisioning;
 
 use App\Models\Server;
 use App\Models\Service;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 
@@ -54,6 +55,12 @@ class DpanelProvisioner implements Provisioner
         }
 
         return is_string($deleteAfter) ? Date::parse($deleteAfter)->utc()->toImmutable() : null;
+    }
+
+    public function changeOwner(Service $service, User $to): void
+    {
+        // For an account it knows, dPanel only changes what is different.
+        $this->client->provision($service->external_id, $to->name, $to->email, $service->package_slug);
     }
 
     public function loginUrl(Service $service): string

@@ -33,6 +33,7 @@ import { index as plans } from '@/routes/admin/plans';
 import { index as servers } from '@/routes/admin/servers';
 import { index as adminServices } from '@/routes/admin/services';
 import { index as tlds } from '@/routes/admin/tlds';
+import { index as transfers } from '@/routes/admin/transfers';
 import { index as domains, search as findDomain } from '@/routes/domains';
 import { index as invoices } from '@/routes/invoices';
 import { index as services } from '@/routes/services';
@@ -83,8 +84,15 @@ const adminSections = computed<NavSection[]>(() => [
     {
         title: 'Servers',
         icon: Server,
-        isLink: true,
-        items: [{ title: 'Servers', href: servers() }],
+        items: [
+            { title: 'All servers', href: servers() },
+            {
+                title: 'Transfers',
+                href: transfers(),
+                count: page.props.staff_todo?.transfers,
+                countOf: 'need attention',
+            },
+        ],
     },
     {
         title: 'Settings',

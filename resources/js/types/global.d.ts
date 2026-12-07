@@ -31,6 +31,7 @@ declare module '@inertiajs/core' {
                 services: number;
                 domains: number;
                 invoices: number;
+                transfers: number;
             } | null;
             sidebarOpen: boolean;
             [key: string]: unknown;

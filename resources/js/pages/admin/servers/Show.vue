@@ -7,17 +7,9 @@ import ServerStatusBadge from '@/components/ServerStatusBadge.vue';
 import PageHeader from '@/components/admin/PageHeader.vue';
 import PageTabs from '@/components/PageTabs.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
 import { formatDateTime, formatPercent, formatStorage } from '@/lib/format';
 import { edit, index } from '@/routes/admin/servers';
+import { show as revoke } from '@/routes/admin/servers/revoke';
 import type { ServerPackage } from '@/types/plan';
 import type {
     IpAddressRow,
@@ -108,40 +100,13 @@ const figures = computed(() => [
             <Button variant="outline" as-child>
                 <Link :href="edit(server.id)">Edit</Link>
             </Button>
-            <Dialog>
-                <DialogTrigger as-child>
-                    <Button
-                        variant="outline"
-                        class="text-destructive hover:text-destructive dark:text-red-400"
-                        >Remove</Button
-                    >
-                </DialogTrigger>
-                <DialogContent>
-                    <DialogTitle>Remove {{ server.name }}?</DialogTitle>
-                    <DialogDescription>
-                        Its credentials and check history are deleted here.
-                        Nothing changes on the server itself.
-                    </DialogDescription>
-                    <Form
-                        v-bind="ServerController.destroy.form(server.id)"
-                        v-slot="{ processing }"
-                    >
-                        <DialogFooter class="gap-2">
-                            <DialogClose as-child>
-                                <Button variant="secondary" type="button"
-                                    >Cancel</Button
-                                >
-                            </DialogClose>
-                            <Button
-                                type="submit"
-                                variant="destructive"
-                                :disabled="processing"
-                                >Remove server</Button
-                            >
-                        </DialogFooter>
-                    </Form>
-                </DialogContent>
-            </Dialog>
+            <Button
+                variant="outline"
+                class="text-destructive hover:text-destructive dark:text-red-400"
+                as-child
+            >
+                <Link :href="revoke(server.id)">Revoke</Link>
+            </Button>
         </PageHeader>
         <ul
             v-if="server.latest_check?.problems.length"

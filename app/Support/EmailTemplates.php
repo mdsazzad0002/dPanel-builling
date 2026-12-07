@@ -63,6 +63,16 @@ final class EmailTemplates
                 'Your hosting {plan} is closed',
                 "Your websites and mailboxes no longer work.\n\nYour data will be deleted after {delete_date}. Contact us before that day if you want it back."),
 
+            'service_moved' => self::make('Hosting', 'Hosting moved to another server', self::SERVICE + ['server' => 'Address of the new server'],
+                'Your hosting {plan} is on a new server',
+                "Your websites were copied to a new server. You open the control panel from your account, as before.\n\nIf you manage the DNS of a domain somewhere else, point it to the new server: {server}."),
+            'service_given' => self::make('Hosting', 'Hosting given to another customer', self::SERVICE,
+                'Your hosting {plan} was transferred',
+                "It now belongs to another customer, and you will get no more invoices for it.\n\nIf you did not ask for this, contact us now."),
+            'service_received' => self::make('Hosting', 'Hosting received from another customer', self::SERVICE,
+                'The hosting {plan} is now yours',
+                "It was transferred to your account, with the time that is already paid. The next invoice goes to you.\n\nChange the passwords of its mailboxes, databases and FTP accounts: the previous owner may know them."),
+
             'domain_active' => self::make('Domains', 'Domain registered', self::DOMAIN,
                 '{domain} is yours',
                 'It is active until {end_date}.'),

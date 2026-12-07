@@ -17,6 +17,19 @@ renewal invoice, reminder, বকেয়া hosting suspend ও payment-এ �
 তালিকা (admin নিশ্চিত করলে তবেই), domain auto-renew, এবং admin থেকে বদলানো যায় এমন
 email template। দিনগুলো admin-এর Automation পাতা থেকে বদলানো যায়।
 
+Transfer (7 ডিসেম্বর 2026), শুধু admin-এর জন্য:
+
+- **Hosting ও data transfer:** এক dPanel server থেকে আরেকটায় website ও database copy।
+  Admin দেখে confirm করলে service নতুন server-এ যায় ও পুরোনো account বন্ধ হয়
+  (`app/Services/Provisioning/ServiceMover.php`)। দুই server-এর API token dPanel admin-এর
+  হতে হবে, scope `websites:read` এবং পুরোনোটায় `migration:read`, নতুনটায়
+  `migration:write`। Mailbox, হাতে যোগ করা DNS record, FTP, cron, SSL ও Node/Python/Docker
+  app copy হয় না; এক website-এর একটাই database যায়। VPS সরানো যায় না।
+- **User transfer:** hosting আরেক customer-এর নামে দেওয়া। Domain সাথে যায় না।
+- **Server revoke:** নতুন order বন্ধ, সব hosting সরানো, তারপর credential মুছে server বাদ।
+
+এগুলোও শুধু নকল dPanel দিয়ে test করা।
+
 Phase 3-এ যা নেই: billing থেকে refund ও customer credit (এখন gateway-র নিজের panel
 থেকে করতে হবে), দেশ ধরে আলাদা tax (এখন সবার জন্য একটাই হার), এবং PDF-এ বাংলা লেখা
 (PDF-এর font-এ বাংলা অক্ষর নেই)।
@@ -121,7 +134,7 @@ Server, registrar ও payment gateway interface-এর পেছনে থাক
 | `client_profiles`           | company, phone, ঠিকানা, দেশ, tax number                                    |
 | `servers`                   | নাম, URL, credential (encrypted), ধারণক্ষমতা, status                         |
 | `server_checks`             | server, up/down, response ms, metric, সময়                                |
-| `plans`, `plan_prices`      | dPanel package slug, সীমা; cycle ধরে দাম, main currency-তে                        |
+| `plans`, `plan_prices`      | dPanel package slug, সীমা; cycle ধরে দাম, main currency-তে                 |
 | `plan_server`               | কোন plan কোন server-এ চলবে                                               |
 | `orders`, `order_items`     | Order করার সময়ের দাম                                                       |
 | `coupons`                   | code, ছাড়, মেয়াদ, ব্যবহারের সীমা                                              |
@@ -195,10 +208,10 @@ Phase 0-4 শেষ হলেই hosting বিক্রি শুরু কর�
 
 ## 7. যে সিদ্ধান্ত লাগবে
 
-| সিদ্ধান্ত           | পরামর্শ                                                                                                                     | কখন     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Currency | ঠিক হয়েছে: যেকোনো currency। দাম শুধু main currency-তে, বাকিগুলো admin-এর দেওয়া rate থেকে (`app/Support/Currencies.php`)। একটাই থাকলে store-এ বাছাই দেখায় না | Phase 2 |
-| Payment gateway  | ঠিক হয়েছে: SSLCommerz (bKash ও Nagad এর ভেতর দিয়ে), PayPal ও manual। কোনটা কোন currency নেবে তা admin ঠিক করে। নতুন gateway মানে `app/Services/Payments`-এ এক class ও `config/billing.php`-এ এক line | হয়েছে |
-| Domain registrar | যেখানে আপনার reseller account ও API access আছে                                                                              | Phase 5 |
-| License-এর লেখা   | dPanel-এর মতো source-available, তবে custom branding-এর অনুমতিসহ। dPanel-এর license rebrand নিষেধ করে, তাই হুবহু copy করা যাবে না | Phase 7 |
-| Product-এর নাম    | এমন নাম যাতে "WHMCS" নেই                                                                                                    | Phase 7 |
+| সিদ্ধান্ত           | পরামর্শ                                                                                                                                                                                            | কখন     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| Currency         | ঠিক হয়েছে: যেকোনো currency। দাম শুধু main currency-তে, বাকিগুলো admin-এর দেওয়া rate থেকে (`app/Support/Currencies.php`)। একটাই থাকলে store-এ বাছাই দেখায় না                                                  | Phase 2 |
+| Payment gateway  | ঠিক হয়েছে: SSLCommerz (bKash ও Nagad এর ভেতর দিয়ে), PayPal ও manual। কোনটা কোন currency নেবে তা admin ঠিক করে। নতুন gateway মানে `app/Services/Payments`-এ এক class ও `config/billing.php`-এ এক line | হয়েছে   |
+| Domain registrar | যেখানে আপনার reseller account ও API access আছে                                                                                                                                                     | Phase 5 |
+| License-এর লেখা   | dPanel-এর মতো source-available, তবে custom branding-এর অনুমতিসহ। dPanel-এর license rebrand নিষেধ করে, তাই হুবহু copy করা যাবে না                                                                        | Phase 7 |
+| Product-এর নাম    | এমন নাম যাতে "WHMCS" নেই                                                                                                                                                                           | Phase 7 |

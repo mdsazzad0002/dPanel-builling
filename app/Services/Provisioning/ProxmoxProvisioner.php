@@ -6,6 +6,7 @@ use App\Models\IpAddress;
 use App\Models\Server;
 use App\Models\ServerPackage;
 use App\Models\Service;
+use App\Models\User;
 use App\Services\Billing\BillingException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -128,6 +129,11 @@ class ProxmoxProvisioner implements Provisioner
         $this->suspend($service);
 
         return now()->toImmutable()->addDays(max(0, (int) config('billing.proxmox.keep_days')));
+    }
+
+    public function changeOwner(Service $service, User $to): void
+    {
+        $this->client->setConfig($this->vmid($service), ['description' => "{$service->external_id}\n{$to->email}"]);
     }
 
     public function loginUrl(Service $service): string

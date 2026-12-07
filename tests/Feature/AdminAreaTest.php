@@ -34,7 +34,7 @@ class AdminAreaTest extends DomainTestCase
         $this->actingAs($this->client)->getJson(route('admin.search', ['search' => 'example']))->assertForbidden();
         $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('staff_todo', null)->where('latest', null));
         $this->actingAs($this->admin)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-            ->where('staff_todo', ['services' => 0, 'domains' => 0, 'invoices' => 0])->has('latest.invoices', 0)->has('latest.servers'));
+            ->where('staff_todo', ['services' => 0, 'domains' => 0, 'invoices' => 0, 'transfers' => 0])->has('latest.invoices', 0)->has('latest.servers'));
     }
 
     public function test_the_menu_counts_payments_to_check_and_the_list_marks_them(): void

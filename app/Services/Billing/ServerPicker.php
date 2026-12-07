@@ -6,8 +6,12 @@ use App\Enums\ServerStatus;
 use App\Models\OrderItem;
 use App\Models\Plan;
 use App\Models\Server;
+use App\Models\Service;
+use App\Models\ServiceTransfer;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 
 /**
  * Finds the server for a new order before anyone pays. dPanel allows one
@@ -23,17 +27,54 @@ class ServerPicker
             ->whereHas('packages', fn (Builder $query) => $query->where('slug', $plan->package_slug))
             ->orderBy('servers.id')->lockForUpdate()->get();
 
-        $accounts = OrderItem::holdingPlace()->whereIn('server_id', $servers->modelKeys())->selectRaw('server_id, count(*) as total')->groupBy('server_id')->pluck('total', 'server_id');
-        $own = OrderItem::holdingPlace()->whereHas('order', fn (Builder $query) => $query->where('user_id', $user->id))->pluck('server_id');
+        $accounts = $this->accounts($servers);
+        $own = $this->serversOf($user);
 
-        $withRoom = $servers->filter(fn (Server $server) => ($server->max_accounts === null || (int) $accounts->get($server->id, 0) < $server->max_accounts)
+        $withRoom = $servers->filter(fn (Server $server) => ($server->max_accounts === null || $accounts[$server->id] < $server->max_accounts)
             && (! $server->isProxmox() || $this->freeAddresses($server) > 0));
         $server = $withRoom->reject(fn (Server $server) => ! $server->isProxmox() && $own->contains($server->id))
-            ->sortBy(fn (Server $server) => (int) $accounts->get($server->id, 0))->first();
+            ->sortBy(fn (Server $server) => $accounts[$server->id])->first();
 
         return $server ?? throw new BillingException($withRoom->isEmpty()
             ? __('This plan is sold out right now. Please try again later.')
             : __('You already have hosting, or an unpaid order, on the server of this plan. Pay or cancel that order first, upgrade the hosting you have, or contact us to get closed hosting back.'));
+    }
+
+    /**
+     * Where the customer has an account, or an order that will make one. Also
+     * the second account of hosting that moves, until dPanel has deleted it.
+     *
+     * @return Collection<int, int> server IDs
+     */
+    public function serversOf(User $user, ?Service $except = null): Collection
+    {
+        $orders = OrderItem::holdingPlace()->where(fn (Builder $query) => $query
+            ->whereHas('service', fn (Builder $query) => $query->where('user_id', $user->id))
+            // Hosting can belong to somebody else than who ordered it.
+            ->orWhere(fn (Builder $query) => $query->whereNull('service_id')->whereHas('order', fn (Builder $query) => $query->where('user_id', $user->id))))
+            ->when($except, fn (Builder $query, Service $service) => $query->where(fn (Builder $query) => $query->whereNull('service_id')->orWhere('service_id', '!=', $service->id)));
+        $extra = ServiceTransfer::holdingPlace()->where('user_id', $user->id)
+            ->when($except, fn (Builder $query, Service $service) => $query->where('service_id', '!=', $service->id));
+
+        return $orders->pluck('server_id')->merge($extra->pluck('extra_server_id'))->filter()->unique()->values();
+    }
+
+    public function hasRoom(Server $server): bool
+    {
+        return $server->max_accounts === null || $this->accounts(new EloquentCollection([$server]))[$server->id] < $server->max_accounts;
+    }
+
+    /**
+     * @param  EloquentCollection<int, Server>  $servers
+     * @return array<int, int> how many accounts there are, or will be, by server ID
+     */
+    private function accounts(EloquentCollection $servers): array
+    {
+        $ids = $servers->modelKeys();
+        $orders = OrderItem::holdingPlace()->whereIn('server_id', $ids)->selectRaw('server_id, count(*) as total')->groupBy('server_id')->pluck('total', 'server_id');
+        $extra = ServiceTransfer::holdingPlace()->whereIn('extra_server_id', $ids)->selectRaw('extra_server_id, count(*) as total')->groupBy('extra_server_id')->pluck('total', 'extra_server_id');
+
+        return $servers->mapWithKeys(fn (Server $server) => [$server->id => (int) $orders->get($server->id, 0) + (int) $extra->get($server->id, 0)])->all();
     }
 
     /** Addresses not taken, and not promised to an order that has no VPS yet. */

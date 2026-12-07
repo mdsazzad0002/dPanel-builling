@@ -21,6 +21,9 @@ class DpanelClient
     /** Suspending stops websites, mail and cron one by one. */
     private const CHANGE_TIMEOUT = 45;
 
+    /** One part of 5 MB; two of these fit in the time of one job. */
+    private const CHUNK_TIMEOUT = 30;
+
     public function __construct(private readonly Server $server) {}
 
     /** @return array<string, mixed> */
@@ -52,14 +55,19 @@ class DpanelClient
      * The same external ID again gives the same account, so this can be repeated.
      * It also reopens a suspended account: only call it for a new one.
      *
-     * @return array<string, mixed>&array{user_id: int}
+     * @return array{user_id: int, email: string|null, delete_after: string|null}
      */
     public function provision(string $externalId, string $name, string $email, string $package): array
     {
         $account = $this->account('/api/whmcs/v1/provision', ['external_id' => $externalId, 'name' => $name, 'email' => $email, 'plan_slug' => $package]);
         $userId = $account['user_id'] ?? null;
 
-        return is_int($userId) ? ['user_id' => $userId] + $account : throw new DpanelException('dPanel did not say which account it made.');
+        if (! is_int($userId)) {
+            throw new DpanelException('dPanel did not say which account it made.');
+        }
+        $text = fn (string $key): ?string => is_string($value = $account[$key] ?? null) ? $value : null;
+
+        return ['user_id' => $userId, 'email' => $text('email'), 'delete_after' => $text('delete_after')];
     }
 
     /** @return array<string, mixed> */
@@ -126,6 +134,93 @@ class DpanelClient
         $this->withToken('DELETE', $this->recordsPath($zone)."/{$id}");
     }
 
+    /** @return array<string, mixed> `user` and `token` of our API token */
+    public function me(): array
+    {
+        return $this->data('GET', '/api/v1/me');
+    }
+
+    /** @return list<array<mixed>> every website of the server, with `owner_id` */
+    public function websites(): array
+    {
+        return $this->list('/api/v1/websites');
+    }
+
+    /** @return array<string, mixed> */
+    public function migrationHandshake(): array
+    {
+        return $this->data('GET', '/api/v1/migration/handshake');
+    }
+
+    /** @return list<array<mixed>> every website of the server, with what can be copied */
+    public function migrationInventory(): array
+    {
+        $websites = $this->data('GET', '/api/v1/migration/inventory', [], self::CHANGE_TIMEOUT)['websites'] ?? null;
+
+        return is_array($websites) ? array_values(array_filter($websites, is_array(...))) : throw new DpanelException('dPanel gave no list of websites.');
+    }
+
+    /** @return array<string, mixed> with `id`; dPanel packs the files and the database in the background */
+    public function startExport(string $domain): array
+    {
+        return $this->data('POST', '/api/v1/migration/exports', ['kind' => 'website', 'domain' => $domain]);
+    }
+
+    /** @return array<string, mixed> with `status`, and when it is ready `size`, `total` and `sha256` */
+    public function export(string $id): array
+    {
+        return $this->data('GET', '/api/v1/migration/exports/'.rawurlencode($id));
+    }
+
+    public function exportChunk(string $id, int $index): string
+    {
+        $response = $this->send(fn (PendingRequest $http) => $http->withToken((string) $this->server->api_token)
+            ->get($this->url('/api/v1/migration/exports/'.rawurlencode($id)."/chunks/{$index}")), self::CHUNK_TIMEOUT);
+        if (! $response->successful()) {
+            throw $this->failure($response);
+        }
+        $bytes = $response->body();
+
+        return hash_equals(hash('sha256', $bytes), $response->header('X-Chunk-Sha256')) ? $bytes : throw new DpanelException('A part of the copy was damaged on its way.');
+    }
+
+    public function deleteExport(string $id): void
+    {
+        $this->withToken('DELETE', '/api/v1/migration/exports/'.rawurlencode($id));
+    }
+
+    /**
+     * @param  array<string, mixed>  $package
+     * @return array<string, mixed> with `id`
+     */
+    public function startUpload(array $package): array
+    {
+        return $this->data('POST', '/api/v1/migration/uploads', $package);
+    }
+
+    /** Sending the same part again replaces it. */
+    public function uploadChunk(string $id, int $index, string $bytes): void
+    {
+        $response = $this->send(fn (PendingRequest $http) => $http->withToken((string) $this->server->api_token)
+            ->attach('chunk', $bytes, "chunk-{$index}.part")
+            ->post($this->url('/api/v1/migration/uploads/'.rawurlencode($id)."/chunks/{$index}"), ['sha256' => hash('sha256', $bytes)]), self::CHUNK_TIMEOUT);
+        if (! $response->successful()) {
+            throw $this->failure($response);
+        }
+    }
+
+    /** Puts the parts together and imports them in the background. Can be repeated. */
+    public function completeUpload(string $id): void
+    {
+        $this->withToken('POST', '/api/v1/migration/uploads/'.rawurlencode($id).'/complete', [], self::CHANGE_TIMEOUT);
+    }
+
+    /** @return array<string, mixed> with `status` */
+    public function upload(string $id): array
+    {
+        return $this->data('GET', '/api/v1/migration/uploads/'.rawurlencode($id));
+    }
+
     private function recordsPath(string $zone): string
     {
         return '/api/v1/dns/zones/'.rawurlencode($zone).'/records';
@@ -140,11 +235,23 @@ class DpanelClient
         return is_array($data) ? array_values(array_filter($data, is_array(...))) : throw $this->failure($response);
     }
 
-    /** @param array<string, string|int> $payload */
-    private function withToken(string $method, string $path, array $payload = []): Response
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function data(string $method, string $path, array $payload = [], int $timeout = self::TIMEOUT): array
+    {
+        $response = $this->withToken($method, $path, $payload, $timeout);
+        $data = $response->json('data');
+
+        return is_array($data) ? $data : throw $this->failure($response);
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function withToken(string $method, string $path, array $payload = [], int $timeout = self::TIMEOUT): Response
     {
         $response = $this->send(fn (PendingRequest $http) => $http->withToken((string) $this->server->api_token)
-            ->send($method, $this->url($path), $payload === [] ? [] : ['json' => $payload]));
+            ->send($method, $this->url($path), $payload === [] ? [] : ['json' => $payload]), $timeout);
 
         $errors = $response->status() === 422 ? $response->json('errors') : null;
         if (is_array($errors) && $errors !== []) {

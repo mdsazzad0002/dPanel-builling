@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Concerns\PresentsInvoices;
 use App\Concerns\PresentsServices;
+use App\Concerns\PresentsTransfers;
 use App\Concerns\ReadsListQuery;
 use App\Enums\ServiceStatus;
 use App\Http\Controllers\Controller;
@@ -13,9 +14,11 @@ use App\Models\OrderItem;
 use App\Models\Plan;
 use App\Models\Service;
 use App\Models\ServiceEvent;
+use App\Models\User;
 use App\Services\Billing\BillingException;
 use App\Services\Provisioning\ProvisioningException;
 use App\Services\Provisioning\ServiceManager;
+use App\Services\Provisioning\ServiceMover;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -27,9 +30,9 @@ use Inertia\Response;
 
 class ServiceController extends Controller
 {
-    use PresentsInvoices, PresentsServices, ReadsListQuery;
+    use PresentsInvoices, PresentsServices, PresentsTransfers, ReadsListQuery;
 
-    public function __construct(private readonly ServiceManager $services) {}
+    public function __construct(private readonly ServiceManager $services, private readonly ServiceMover $mover) {}
 
     public function index(Request $request): Response
     {
@@ -66,6 +69,9 @@ class ServiceController extends Controller
     {
         $status = $service->status;
         $hasServer = $service->server !== null;
+        $transfer = $service->transfers()->with(['fromServer', 'toServer', 'extraServer'])->latest('id')->first();
+        $isMoving = $transfer?->isOpen() ?? false;
+        $canMove = $hasServer && $status === ServiceStatus::Active && ! $isMoving;
         $canChangePlan = $hasServer && in_array($status, [ServiceStatus::Active, ServiceStatus::Suspended], true);
 
         return Inertia::render('admin/services/Show', [
@@ -88,9 +94,13 @@ class ServiceController extends Controller
             'can' => [
                 'suspend' => $hasServer && $status === ServiceStatus::Active,
                 'restore' => $hasServer && $service->canBeRestored(),
-                'terminate' => $hasServer && in_array($status, [ServiceStatus::Active, ServiceStatus::Suspended, ServiceStatus::Failed], true),
+                'terminate' => $hasServer && ! $isMoving && in_array($status, [ServiceStatus::Active, ServiceStatus::Suspended, ServiceStatus::Failed], true),
                 'change_plan' => $canChangePlan,
+                'change_owner' => $canMove,
+                'move' => $canMove && ! $service->isVps(),
             ],
+            'transfer' => $transfer === null ? null : $this->transferRow($transfer),
+            'targets' => $canMove ? $this->mover->targets($service->server, $service->package_slug)->map->only(['id', 'name'])->values() : [],
             'has_open_upgrade' => $canChangePlan && $this->services->openUpgrade($service) !== null,
             'plans' => $canChangePlan ? $this->otherPlans($service)->map(fn (Plan $plan) => [
                 ...$plan->only(['id', 'name']), 'amount' => $plan->priceIn($service->currency, $service->cycle)?->amount,
@@ -160,6 +170,16 @@ class ServiceController extends Controller
         $this->attempt(fn () => $this->services->changePlan($service, $plan, $request->user()));
 
         return $this->done($service, __('Plan changed.'));
+    }
+
+    public function changeOwner(Request $request, Service $service): RedirectResponse
+    {
+        $data = $request->validate(['email' => ['required', 'string', 'email', 'max:255'], 'note' => ['nullable', 'string', 'max:255']]);
+        $to = User::query()->where('email', $data['email'])->first()
+            ?? throw ValidationException::withMessages(['email' => __('There is no customer with this email address. They must register first.')]);
+        $this->attempt(fn () => $this->services->changeOwner($service, $to, $request->user(), $data['note'] ?? null));
+
+        return $this->done($service, __('This hosting now belongs to :name.', ['name' => $to->name]));
     }
 
     /** @param callable(): void $action */

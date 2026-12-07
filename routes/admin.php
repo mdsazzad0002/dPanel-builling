@@ -14,9 +14,11 @@ use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\ServerController;
+use App\Http\Controllers\Admin\ServerRevokeController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TldController;
+use App\Http\Controllers\Admin\TransferController;
 use App\Http\Controllers\Admin\VpsPackageController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +27,9 @@ Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('a
     Route::post('servers/{server}/check', [ServerController::class, 'check'])->middleware('throttle:20,1')->name('servers.check');
     Route::post('servers/{server}/packages', [ServerController::class, 'syncPackages'])->middleware('throttle:20,1')->name('servers.packages.sync');
     Route::resource('servers', ServerController::class);
+    Route::get('servers/{server}/revoke', [ServerRevokeController::class, 'show'])->name('servers.revoke.show');
+    Route::post('servers/{server}/revoke', [ServerRevokeController::class, 'store'])->name('servers.revoke.store');
+    Route::post('servers/{server}/revoke/move', [ServerRevokeController::class, 'move'])->middleware('throttle:10,1')->name('servers.revoke.move');
     Route::post('servers/{server}/vps-packages', [VpsPackageController::class, 'store'])->name('servers.vps-packages.store');
     Route::put('servers/{server}/vps-packages/{package}', [VpsPackageController::class, 'update'])->name('servers.vps-packages.update');
     Route::delete('servers/{server}/vps-packages/{package}', [VpsPackageController::class, 'destroy'])->name('servers.vps-packages.destroy');
@@ -48,6 +53,15 @@ Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('a
     Route::post('services/{service}/restore', [ServiceController::class, 'restore'])->name('services.restore');
     Route::post('services/{service}/terminate', [ServiceController::class, 'terminate'])->name('services.terminate');
     Route::post('services/{service}/plan', [ServiceController::class, 'changePlan'])->name('services.plan');
+
+    Route::post('services/{service}/owner', [ServiceController::class, 'changeOwner'])->name('services.owner');
+    Route::post('services/{service}/transfers', [TransferController::class, 'store'])->middleware('throttle:20,1')->name('transfers.store');
+
+    Route::get('transfers', [TransferController::class, 'index'])->name('transfers.index');
+    Route::post('transfers/{transfer}/again', [TransferController::class, 'again'])->name('transfers.again');
+    Route::post('transfers/{transfer}/confirm', [TransferController::class, 'confirm'])->name('transfers.confirm');
+    Route::post('transfers/{transfer}/cancel', [TransferController::class, 'cancel'])->name('transfers.cancel');
+    Route::post('transfers/{transfer}/close', [TransferController::class, 'close'])->name('transfers.close');
 
     Route::get('domains', [DomainController::class, 'index'])->name('domains.index');
     Route::get('domains/{domain}', [DomainController::class, 'show'])->name('domains.show');

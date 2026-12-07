@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\ServerStatus;
 use App\Enums\ServerType;
+use App\Enums\ServiceStatus;
+use App\Enums\TransferStatus;
 use App\Services\Provisioning\DpanelProvisioner;
 use App\Services\Provisioning\Provisioner;
 use App\Services\Provisioning\ProxmoxProvisioner;
@@ -11,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\ServerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -101,6 +104,22 @@ class Server extends Model
     public function ipAddresses(): HasMany
     {
         return $this->hasMany(IpAddress::class)->orderBy('id');
+    }
+
+    /** Customers have hosting or open orders here, or hosting is on its way to or from it. */
+    public function isInUse(): bool
+    {
+        return $this->services()->where('status', '!=', ServiceStatus::Terminated)->exists()
+            || OrderItem::holdingPlace()->where('server_id', $this->id)->whereNull('service_id')->exists()
+            || ServiceTransfer::query()->tap(ServiceTransfer::open(...))
+                ->where(fn (Builder $query) => $query->where('from_server_id', $this->id)->orWhere('to_server_id', $this->id))->exists();
+    }
+
+    /** Accounts nobody uses, but that still exist on the server: closed ones, and those that moved away. */
+    public function closedAccounts(): int
+    {
+        return $this->services()->where('status', ServiceStatus::Terminated)->where(fn (Builder $query) => $query->where(Service::onServer(...))->orWhereNotNull('vm_id'))->count()
+            + ServiceTransfer::holdingPlace()->whereNotIn('status', TransferStatus::open())->where('extra_server_id', $this->id)->count();
     }
 
     public function provisioner(): Provisioner
