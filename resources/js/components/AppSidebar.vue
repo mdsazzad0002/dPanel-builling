@@ -4,6 +4,7 @@ import {
     Globe,
     HardDrive,
     House,
+    LifeBuoy,
     LayoutGrid,
     Package,
     ReceiptText,
@@ -32,11 +33,13 @@ import { index as adminInvoices } from '@/routes/admin/invoices';
 import { index as plans } from '@/routes/admin/plans';
 import { index as servers } from '@/routes/admin/servers';
 import { index as adminServices } from '@/routes/admin/services';
+import { index as adminTickets } from '@/routes/admin/tickets';
 import { index as tlds } from '@/routes/admin/tlds';
 import { index as transfers } from '@/routes/admin/transfers';
 import { index as domains, search as findDomain } from '@/routes/domains';
 import { index as invoices } from '@/routes/invoices';
 import { index as services } from '@/routes/services';
+import { create as openTicket, index as tickets } from '@/routes/tickets';
 import type { NavItem, NavSection } from '@/types';
 
 const start: NavItem = {
@@ -46,6 +49,13 @@ const start: NavItem = {
 };
 
 const page = usePage();
+
+const staffTickets = computed<NavSection['items'][number]>(() => ({
+    title: 'All tickets',
+    href: adminTickets(),
+    count: page.props.open_tickets ?? undefined,
+    countOf: 'wait for an answer',
+}));
 
 const adminSections = computed<NavSection[]>(() => [
     {
@@ -71,6 +81,11 @@ const adminSections = computed<NavSection[]>(() => [
                 countOf: 'with a payment to check',
             },
         ],
+    },
+    {
+        title: 'Support',
+        icon: LifeBuoy,
+        items: [staffTickets.value],
     },
     {
         title: 'Products',
@@ -146,13 +161,38 @@ const customerSections = computed<NavSection[]>(() => [
             },
         ],
     },
+    {
+        title: 'Support',
+        icon: LifeBuoy,
+        items: [
+            {
+                title: 'My tickets',
+                href: tickets(),
+                count: page.props.answered_tickets,
+                countOf: 'answered',
+            },
+            { title: 'Open a ticket', href: openTicket() },
+        ],
+    },
 ]);
 
-const sections = computed(() =>
-    page.props.auth.user?.role === 'admin'
-        ? adminSections.value
-        : customerSections.value,
-);
+const sections = computed(() => {
+    switch (page.props.auth.user?.role) {
+        case 'admin':
+            return adminSections.value;
+        case 'staff':
+            return [
+                {
+                    title: 'Customers',
+                    icon: Users,
+                    items: [staffTickets.value],
+                },
+                ...customerSections.value,
+            ];
+        default:
+            return customerSections.value;
+    }
+});
 </script>
 
 <template>

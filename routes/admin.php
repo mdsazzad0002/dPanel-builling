@@ -17,10 +17,20 @@ use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\Admin\ServerRevokeController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\TicketController;
 use App\Http\Controllers\Admin\TldController;
 use App\Http\Controllers\Admin\TransferController;
 use App\Http\Controllers\Admin\VpsPackageController;
 use Illuminate\Support\Facades\Route;
+
+// Staff answer tickets; everything else is for administrators.
+Route::middleware(['auth', 'verified', 'staff'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('tickets', [TicketController::class, 'index'])->name('tickets.index');
+    Route::get('tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
+    Route::post('tickets/{ticket}/replies', [TicketController::class, 'reply'])->name('tickets.reply');
+    Route::put('tickets/{ticket}/assignee', [TicketController::class, 'assign'])->name('tickets.assign');
+    Route::post('tickets/{ticket}/close', [TicketController::class, 'close'])->name('tickets.close');
+});
 
 Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('search', SearchController::class)->middleware('throttle:120,1')->name('search');

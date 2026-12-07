@@ -94,6 +94,10 @@ final class EmailTemplates
             'domain_code_shown' => self::make('Domains', 'Transfer code opened', self::DOMAIN,
                 'The transfer code of {domain} was opened',
                 "With this code the domain can be moved to another registrar.\n\n".self::WARNING),
+
+            'ticket_answered' => self::make('Support', 'Ticket answered', ['ticket_number' => 'Ticket number', 'subject' => 'Subject of the ticket'],
+                'Answer to your ticket #{ticket_number}',
+                "Hello {name},\n\nWe have answered your ticket \"{subject}\".\n\nOpen it to read the answer or to reply."),
         ];
     }
 
