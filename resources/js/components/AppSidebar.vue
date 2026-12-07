@@ -34,6 +34,7 @@ import { index as customers } from '@/routes/admin/customers';
 import { index as adminDomains } from '@/routes/admin/domains';
 import { index as adminInvoices } from '@/routes/admin/invoices';
 import { index as plans } from '@/routes/admin/plans';
+import { show as income } from '@/routes/admin/reports';
 import { index as servers } from '@/routes/admin/servers';
 import { index as adminServices } from '@/routes/admin/services';
 import { index as adminTickets } from '@/routes/admin/tickets';
@@ -116,7 +117,10 @@ const adminSections = computed<NavSection[]>(() => [
     {
         title: 'Reports',
         icon: ChartNoAxesColumn,
-        items: [{ title: 'Activity', href: activity() }],
+        items: [
+            { title: 'Income', href: income() },
+            { title: 'Activity', href: activity() },
+        ],
     },
     {
         title: 'Settings',

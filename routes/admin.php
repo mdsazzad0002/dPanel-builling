@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\LoginSettingController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\RefundController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\Admin\ServerRevokeController;
@@ -69,6 +70,8 @@ Route::middleware(['auth', 'verified', 'staff:admin', LogActivity::class])->pref
     Route::put('customers/{customer}/role', [CustomerController::class, 'role'])->name('customers.role');
     Route::post('customers/{customer}/login', [CustomerController::class, 'login'])->middleware('throttle:20,1')->name('customers.login');
     Route::post('customers/{customer}/credit', [CustomerController::class, 'credit'])->name('customers.credit');
+    Route::get('reports', [ReportController::class, 'show'])->name('reports.show');
+    Route::get('reports/export', [ReportController::class, 'export'])->middleware('throttle:10,1')->name('reports.export');
     Route::get('activity', ActivityController::class)->name('activity.index');
 
     Route::get('services', [ServiceController::class, 'index'])->name('services.index');

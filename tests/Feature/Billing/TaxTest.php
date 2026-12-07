@@ -32,6 +32,8 @@ class TaxTest extends BillingTestCase
         $this->order(['country' => 'DE', 'total' => 119000])->assertSessionHasNoErrors();
         $invoice = Invoice::query()->firstOrFail();
         $this->assertSame(['MwSt', 1900, 19000], [$invoice->tax_name, $invoice->tax_rate, $invoice->tax]);
+        // A new request loads the customer again.
+        $this->client->refresh();
         $quote([])->assertInertia(fn (Assert $page) => $page->where('quote.total', 119000));
     }
 
