@@ -2,16 +2,12 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Cpu, Disc3, HardDrive, MemoryStick } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import BillingFields from '@/components/BillingFields.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    countryName,
-    cycleLabels,
-    formatMoney,
-    formatStorage,
-} from '@/lib/format';
+import { cycleLabels, formatMoney, formatStorage } from '@/lib/format';
 import { home } from '@/routes';
 import { show, store } from '@/routes/checkout';
 import type { PackageLimits } from '@/types/plan';
@@ -67,12 +63,6 @@ const price = computed(
         props.prices.find((item) => item.cycle === props.cycle) ??
         props.prices[0],
 );
-const sortedCountries = computed(() =>
-    props.countries
-        .map((code) => ({ code, name: countryName(code) }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-);
-
 // The server does the sums. What is filled in below stays.
 function reload(changes: { cycle?: string; coupon?: string }): void {
     router.get(
@@ -85,25 +75,6 @@ function reload(changes: { cycle?: string; coupon?: string }): void {
         { preserveState: true, preserveScroll: true, replace: true },
     );
 }
-
-const fields = [
-    { name: 'company', label: 'Company (optional)', auto: 'organization' },
-    { name: 'phone', label: 'Phone', auto: 'tel', required: true },
-    {
-        name: 'address',
-        label: 'Address',
-        auto: 'street-address',
-        required: true,
-    },
-    { name: 'city', label: 'City', auto: 'address-level2', required: true },
-    {
-        name: 'state',
-        label: 'State or region (optional)',
-        auto: 'address-level1',
-    },
-    { name: 'postcode', label: 'Postcode (optional)', auto: 'postal-code' },
-    { name: 'tax_number', label: 'Tax number (optional)', auto: 'off' },
-];
 </script>
 
 <template>
@@ -254,46 +225,11 @@ const fields = [
                         The invoice is for {{ page.props.auth.user.name }},
                         {{ page.props.auth.user.email }}.
                     </p>
-                    <div class="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-                        <div
-                            v-for="field in fields"
-                            :key="field.name"
-                            class="grid content-start gap-2"
-                        >
-                            <Label :for="field.name">{{ field.label }}</Label>
-                            <Input
-                                :id="field.name"
-                                :name="field.name"
-                                :default-value="
-                                    profile?.[field.name] ?? undefined
-                                "
-                                :autocomplete="field.auto"
-                                :required="field.required"
-                            />
-                            <InputError :message="errors[field.name]" />
-                        </div>
-                        <div class="grid content-start gap-2">
-                            <Label for="country">Country</Label>
-                            <select
-                                id="country"
-                                name="country"
-                                required
-                                autocomplete="country"
-                                class="h-9 w-full rounded-2xl border border-input bg-card px-3 text-sm shadow-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30"
-                            >
-                                <option value="">Choose a country</option>
-                                <option
-                                    v-for="item in sortedCountries"
-                                    :key="item.code"
-                                    :value="item.code"
-                                    :selected="item.code === profile?.country"
-                                >
-                                    {{ item.name }}
-                                </option>
-                            </select>
-                            <InputError :message="errors.country" />
-                        </div>
-                    </div>
+                    <BillingFields
+                        :profile="profile"
+                        :countries="countries"
+                        :errors="errors"
+                    />
                 </fieldset>
             </div>
 

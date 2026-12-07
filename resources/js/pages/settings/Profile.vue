@@ -5,6 +5,7 @@ import { Link } from '@inertiajs/vue3';
 /* @end-chisel-email-verification */
 import { computed } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import BillingFields from '@/components/BillingFields.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,8 @@ import { send } from '@/routes/verification';
 defineProps<{
     mustVerifyEmail: boolean;
     canVerifyPhone: boolean;
+    profile: Record<string, string | null> | null;
+    countries: string[];
     status?: string;
 }>();
 
@@ -122,6 +125,30 @@ const user = computed(() => page.props.auth.user);
                     >Save</Button
                 >
             </div>
+        </Form>
+    </div>
+
+    <div class="flex flex-col space-y-6">
+        <Heading
+            variant="small"
+            title="Billing details"
+            description="Used on your next invoices. Invoices you already have do not change."
+        />
+
+        <Form
+            v-bind="ProfileController.updateBilling.form()"
+            :options="{ preserveScroll: true }"
+            class="space-y-6"
+            v-slot="{ errors, processing }"
+        >
+            <BillingFields
+                :profile="profile"
+                :countries="countries"
+                :errors="errors"
+            />
+            <Button :disabled="processing" data-test="update-billing-button"
+                >Save billing details</Button
+            >
         </Form>
     </div>
 </template>

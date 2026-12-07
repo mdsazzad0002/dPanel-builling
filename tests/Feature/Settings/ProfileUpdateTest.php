@@ -113,4 +113,28 @@ class ProfileUpdateTest extends TestCase
             $this->assertModelExists($user);
         }
     }
+
+    public function test_billing_details_can_be_added_and_changed(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $details = ['company' => 'Shop Ltd', 'phone' => '+880 1700-000000', 'address' => '1 Test Road', 'city' => 'Dhaka', 'state' => null, 'postcode' => '1205', 'country' => 'BD', 'tax_number' => null];
+        $other->profile()->create($details);
+        $this->actingAs($user);
+
+        $this->put(route('profile.billing'), $details)->assertSessionHasNoErrors()->assertRedirect(route('profile.edit'));
+        $this->put(route('profile.billing'), ['company' => '', 'city' => 'Khulna', 'user_id' => $other->id] + $details)->assertSessionHasNoErrors();
+
+        $this->get(route('profile.edit'))->assertInertia(fn ($page) => $page->where('profile', ['company' => null, 'city' => 'Khulna'] + $details));
+        $this->assertSame('Dhaka', $other->profile()->sole()->city);
+    }
+
+    public function test_wrong_billing_details_are_refused(): void
+    {
+        $this->put(route('profile.billing'))->assertRedirect(route('login'));
+
+        $user = User::factory()->create();
+        $this->actingAs($user)->put(route('profile.billing'), ['phone' => 'abc', 'country' => 'XX'])->assertSessionHasErrors(['phone', 'address', 'city', 'country']);
+        $this->assertNull($user->profile()->first());
+    }
 }

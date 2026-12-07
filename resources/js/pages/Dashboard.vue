@@ -637,7 +637,7 @@ const staffTiles = computed(() =>
                         >
                             <Link
                                 :href="editProfile()"
-                                aria-label="Change your name and email address"
+                                aria-label="Change your details"
                                 ><Pencil aria-hidden="true"
                             /></Link>
                         </Button>
