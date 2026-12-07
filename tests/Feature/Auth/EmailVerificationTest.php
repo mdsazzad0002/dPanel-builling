@@ -52,7 +52,7 @@ class EmailVerificationTest extends TestCase
         Setting::write(['require_email_verification' => '1']);
         $user = User::factory()->unverified()->create();
 
-        $response = $this->actingAs($user)->get(route('appearance.edit'));
+        $response = $this->actingAs($user)->get(route('dashboard'));
 
         $response->assertRedirect(route('verification.notice'));
     }

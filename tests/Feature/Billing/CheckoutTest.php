@@ -131,12 +131,4 @@ class CheckoutTest extends BillingTestCase
         $response = $this->actingAs($this->client)->get(route('invoices.pdf', $this->invoice()))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', (string) $response->getContent());
     }
-
-    public function test_an_account_with_orders_cannot_be_deleted(): void
-    {
-        $this->invoice();
-        $this->delete(route('profile.destroy'), ['password' => 'password'])->assertSessionHasErrors('password');
-        $this->assertModelExists($this->client);
-        $this->assertAuthenticated();
-    }
 }

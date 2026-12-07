@@ -5,7 +5,6 @@ import { Link } from '@inertiajs/vue3';
 /* @end-chisel-email-verification */
 import { computed } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-import DeleteUser from '@/components/DeleteUser.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -21,7 +20,6 @@ import { send } from '@/routes/verification';
 defineProps<{
     mustVerifyEmail: boolean;
     canVerifyPhone: boolean;
-    hasPassword: boolean;
     status?: string;
 }>();
 
@@ -126,6 +124,4 @@ const user = computed(() => page.props.auth.user);
             </div>
         </Form>
     </div>
-
-    <DeleteUser :has-password="hasPassword" />
 </template>

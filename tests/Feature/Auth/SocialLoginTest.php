@@ -163,7 +163,6 @@ class SocialLoginTest extends TestCase
 
         $this->get(route('security.edit'))->assertRedirect(route('password.confirm'));
         $this->put(route('user-password.update'), ['password' => 'new-password', 'password_confirmation' => 'new-password'])->assertSessionHasErrors('current_password');
-        $this->delete(route('profile.destroy'))->assertSessionHasErrors('password');
 
         $this->comeBack('google', ['id' => 'someone-else'], 'confirm')->assertSessionHasErrors('social');
         $this->get(route('security.edit'))->assertRedirect(route('password.confirm'));
