@@ -12,6 +12,7 @@ use App\Services\Provisioning\PackageSync;
 use App\Support\Branding;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -186,5 +187,55 @@ class PlanTest extends TestCase
     {
         $this->assertSame('#ffffff', Branding::textOn('#1e3a8a'));
         $this->assertSame('#000000', Branding::textOn('#facc15'));
+    }
+
+    private const LIMITS = [
+        'storage_mb' => '10240', 'websites' => '3', 'databases' => '3', 'mailboxes' => '10', 'bandwidth_gb' => '0',
+        'cpu_percent' => '100', 'memory_mb' => '1024', 'processes' => '0', 'emails_per_hour' => '50', 'emails_per_day' => '0', 'enforce_storage' => '1',
+    ];
+
+    public function test_limits_that_are_set_here_go_to_the_servers(): void
+    {
+        Http::fake(['*/plans/save' => Http::response(['ok' => true])]);
+        $server = Server::factory()->create();
+        $input = $this->input($server, ['package_slug' => null, 'limits' => self::LIMITS]);
+        $this->actingAs($this->admin)->post(route('admin.plans.store'), $input)->assertSessionHasNoErrors();
+
+        $plan = Plan::query()->sole();
+        $slug = $plan->package_slug;
+        $this->assertMatchesRegularExpression('/^billing_[a-z0-9]+$/', $slug);
+        $this->assertSame(10240, $plan->load('servers.packages')->limits()['storage_mb'] ?? null);
+        Http::assertSent(fn (Request $request) => $request->data() == [
+            'slug' => $slug, 'name' => 'Basic', 'max_storage_mb' => 10240, 'max_websites' => 3, 'max_databases' => 3, 'max_mailboxes' => 10, 'max_bandwidth_gb' => 0,
+            'max_cpu_percent' => 100, 'max_memory_mb' => 1024, 'max_processes' => 0, 'max_emails_per_hour' => 50, 'max_emails_per_day' => 0,
+            'enforcement_mode' => 'enforce', 'over_bandwidth_action' => 'notify',
+        ]);
+        $this->get(route('admin.plans.edit', $plan))->assertInertia(fn ($page) => $page->where('plan.package_slug', '')->where('plan.limits.websites', 3)->where('servers.0.packages', []));
+
+        // Also to a server that no longer sells it: customers are still there.
+        $this->put(route('admin.plans.update', $plan), ['server_ids' => [], 'is_public' => '0', 'limits' => ['storage_mb' => '20480'] + self::LIMITS] + $input)->assertSessionHasNoErrors();
+        $this->assertSame($slug, $plan->refresh()->package_slug);
+        $this->assertSame([20480], $server->packages()->pluck('storage_mb')->all());
+
+        // Another plan cannot sell the package of this one.
+        $this->post(route('admin.plans.store'), $this->input($server, ['package_slug' => $slug]))->assertSessionHasErrors('package_slug');
+        $this->post(route('admin.plans.store'), ['limits' => ['mailboxes' => '0'] + self::LIMITS] + $input)->assertSessionHasErrors('limits.mailboxes');
+        $this->post(route('admin.plans.store'), $this->input($server, ['package_slug' => null]))->assertSessionHasErrors('limits');
+        $this->post(route('admin.plans.store'), ['server_ids' => [Server::factory()->create(['type' => 'proxmox'])->id]] + $input)->assertSessionHasErrors('server_ids');
+    }
+
+    public function test_the_sync_sends_limits_that_a_server_did_not_take(): void
+    {
+        Http::fake(['*/plans/save' => Http::sequence()->push(['message' => 'Not Found'], 404)->push(['ok' => true]), '*/v1/plans' => fn () => Http::response(['ok' => true, 'plans' => [[
+            'slug' => Plan::query()->value('package_slug'), 'name' => 'Basic', 'max_storage_mb' => 10240, 'max_mailboxes' => 10, 'max_websites' => 3, 'max_databases' => 3, 'max_bandwidth_gb' => 0,
+        ]]])]);
+        $server = Server::factory()->create();
+        $this->actingAs($this->admin)->post(route('admin.plans.store'), $this->input($server, ['package_slug' => null, 'limits' => self::LIMITS]))->assertSessionHasNoErrors();
+        $plan = Plan::query()->sole();
+        $this->assertFalse($plan->load('servers.packages')->canBeMade());
+
+        app(PackageSync::class)->sync($server);
+        $this->assertTrue($plan->load('servers.packages')->canBeMade());
+        Http::assertSentCount(3);
     }
 }

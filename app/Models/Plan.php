@@ -12,14 +12,18 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
- * What a customer buys: a dPanel package, its prices, and the servers it may go on.
+ * What a customer buys: a package, its prices, and the servers it may go on.
+ * With `own_limits` the package is ours: its limits are set here and sent to
+ * the dPanel servers. Otherwise it was made on the server.
  *
  * @property int $id
  * @property string $name
  * @property string|null $description
  * @property string $package_slug
+ * @property array<string, int|bool>|null $own_limits
  * @property PlanCategory $category
  * @property list<string>|null $features
  * @property bool $is_public
@@ -28,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, PlanPrice> $prices
  * @property-read Collection<int, Server> $servers
  */
-#[Fillable(['name', 'description', 'package_slug', 'category', 'features', 'is_public', 'is_featured', 'sort_order'])]
+#[Fillable(['name', 'description', 'package_slug', 'own_limits', 'category', 'features', 'is_public', 'is_featured', 'sort_order'])]
 class Plan extends Model
 {
     /** @use HasFactory<PlanFactory> */
@@ -37,7 +41,13 @@ class Plan extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['category' => PlanCategory::class, 'features' => 'array', 'is_public' => 'boolean', 'is_featured' => 'boolean', 'sort_order' => 'integer'];
+        return ['category' => PlanCategory::class, 'features' => 'array', 'own_limits' => 'array', 'is_public' => 'boolean', 'is_featured' => 'boolean', 'sort_order' => 'integer'];
+    }
+
+    /** dPanel knows our packages by this prefix and does not let anyone edit them there. */
+    public static function newPackageSlug(): string
+    {
+        return 'billing_'.Str::lower(Str::random(12));
     }
 
     /** @return HasMany<PlanPrice, $this> */

@@ -6,6 +6,7 @@ use App\Models\Server;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
@@ -36,6 +37,26 @@ class DpanelClient
     public function plans(): array
     {
         return $this->signed('/api/whmcs/v1/plans');
+    }
+
+    /**
+     * Makes our package or changes it, also for the accounts that have it.
+     *
+     * @param  array<string, int|bool>  $limits
+     */
+    public function savePlan(string $slug, string $name, array $limits): void
+    {
+        try {
+            $this->signed('/api/whmcs/v1/plans/save', [
+                'slug' => $slug,
+                'name' => mb_substr($name, 0, 64),
+                ...Arr::mapWithKeys(Arr::except($limits, ['enforce_storage', 'block_bandwidth']), fn (int|bool $value, string $name) => ["max_{$name}" => (int) $value]),
+                'enforcement_mode' => $limits['enforce_storage'] ? 'enforce' : 'report',
+                'over_bandwidth_action' => $limits['block_bandwidth'] ? 'block' : 'notify',
+            ], self::CHANGE_TIMEOUT);
+        } catch (DpanelException $e) {
+            throw $e->status === 404 ? new DpanelException(__('This dPanel is too old to take limits from here. Update it, or sell a package that was made on it.'), 404, true) : $e;
+        }
     }
 
     /** @return array<string, mixed> */

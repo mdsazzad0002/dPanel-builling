@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import PlanController from '@/actions/App/Http/Controllers/Admin/PlanController';
 import Heading from '@/components/Heading.vue';
 import FormSection from '@/components/admin/FormSection.vue';
+import PlanLimits from '@/components/admin/PlanLimits.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -27,7 +28,9 @@ const props = defineProps<{
         id: number;
         name: string;
         description: string | null;
+        /** Empty when its limits are set here. */
         package_slug: string;
+        limits: Record<string, number | boolean> | null;
         category: string;
         features: string;
         is_public: boolean;
@@ -44,6 +47,8 @@ const props = defineProps<{
     servers: {
         id: number;
         name: string;
+        /** A dPanel server; the packages of a VPS are made on its server page. */
+        takes_limits: boolean;
         packages: { slug: string; name: string }[];
     }[];
     categories: { value: string; label: string; description: string }[];
@@ -76,9 +81,12 @@ const packageIsGone = computed(
         packageSlug.value !== '' &&
         !packages.value.some((item) => item.slug === packageSlug.value),
 );
+const canSetLimits = props.servers.some((server) => server.takes_limits);
 const matchingServers = computed(() =>
     props.servers.filter((server) =>
-        server.packages.some((item) => item.slug === packageSlug.value),
+        packageSlug.value === ''
+            ? server.takes_limits
+            : server.packages.some((item) => item.slug === packageSlug.value),
     ),
 );
 
@@ -92,16 +100,17 @@ const control =
     <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <Heading
             :title="title"
-            description="A dPanel package with your own name and prices"
+            description="What you sell: its limits, its servers and its prices"
         />
         <div class="space-y-6">
             <p
-                v-if="!packages.length"
+                v-if="!packages.length && !canSetLimits"
                 class="rounded-lg border border-amber-600/30 bg-amber-600/10 p-4 text-sm"
             >
-                No packages yet. Open a server under
+                Nothing to sell on yet. Add a dPanel server, or a Proxmox server
+                with a package, under
                 <Link :href="serversIndex()" class="underline">Servers</Link>
-                and press Sync packages first.
+                first.
             </p>
             <Form
                 v-bind="action"
@@ -161,18 +170,24 @@ const control =
                 </FormSection>
                 <FormSection
                     title="Hosting"
-                    description="The package decides the limits; the store shows them by itself."
+                    description="The limits are set here and sent to the servers by themselves. The store shows them."
                 >
                     <div class="grid gap-2">
-                        <Label for="package_slug">dPanel package</Label>
+                        <Label for="package_slug">Limits</Label>
                         <select
                             id="package_slug"
                             v-model="packageSlug"
                             name="package_slug"
-                            required
+                            :required="!canSetLimits"
                             :class="control"
                         >
-                            <option value="" disabled>Choose a package</option>
+                            <option value="" :disabled="!canSetLimits">
+                                {{
+                                    canSetLimits
+                                        ? 'Set them here'
+                                        : 'Choose a package'
+                                }}
+                            </option>
                             <option v-if="packageIsGone" :value="packageSlug">
                                 {{ packageSlug }} (no longer on any server)
                             </option>
@@ -181,11 +196,27 @@ const control =
                                 :key="item.slug"
                                 :value="item.slug"
                             >
-                                {{ item.name }} ({{ item.slug }})
+                                Package on the server: {{ item.name }} ({{
+                                    item.slug
+                                }})
                             </option>
                         </select>
+                        <p v-if="plan" class="text-sm text-muted-foreground">
+                            {{
+                                packageSlug !== plan.package_slug
+                                    ? 'Hosting that was already sold keeps the package it has now.'
+                                    : packageSlug === ''
+                                      ? 'A change also counts for hosting that was already sold.'
+                                      : ''
+                            }}
+                        </p>
                         <InputError :message="errors.package_slug" />
                     </div>
+                    <PlanLimits
+                        v-if="packageSlug === '' && canSetLimits"
+                        :limits="plan?.limits ?? null"
+                        :errors="errors"
+                    />
                     <fieldset v-if="matchingServers.length" class="space-y-2">
                         <legend class="mb-2 text-sm font-medium">
                             Servers that may host it
@@ -356,9 +387,9 @@ const control =
                         <DialogContent>
                             <DialogTitle>Delete {{ plan.name }}?</DialogTitle>
                             <DialogDescription>
-                                The plan and its prices are deleted. The package
-                                on dPanel stays. To only stop selling it, hide
-                                it from the store.
+                                The plan and its prices are deleted. Hosting
+                                that was sold keeps its limits. To only stop
+                                selling it, hide it from the store.
                             </DialogDescription>
                             <Form
                                 v-bind="PlanController.destroy.form(plan.id)"

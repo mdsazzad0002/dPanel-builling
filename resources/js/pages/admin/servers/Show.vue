@@ -249,7 +249,8 @@ const figures = computed(() => [
                         v-if="!packages.length"
                         class="p-10 text-center text-sm text-muted-foreground"
                     >
-                        No packages found. Create them in dPanel, then sync.
+                        No packages found. Add a plan with its own limits, or
+                        create packages in dPanel and sync.
                     </p>
                     <div v-else class="overflow-x-auto">
                         <table class="w-full text-left text-sm">
