@@ -7,6 +7,7 @@ import TicketReplies from '@/components/TicketReplies.vue';
 import TicketStatusBadge from '@/components/TicketStatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { show as showCustomer } from '@/routes/admin/customers';
 import { show as showService } from '@/routes/admin/services';
 import { assign, close, index, reply } from '@/routes/admin/tickets';
 import type { ServiceStatus } from '@/types/service';
@@ -42,6 +43,12 @@ const control =
             <template #status
                 ><TicketStatusBadge :status="ticket.status"
             /></template>
+            <Button
+                v-if="page.props.auth.user.role === 'admin'"
+                variant="outline"
+                as-child
+                ><Link :href="showCustomer(customer.id)">Customer</Link></Button
+            >
             <Form
                 v-if="ticket.status !== 'closed'"
                 v-bind="close.form(ticket.id)"

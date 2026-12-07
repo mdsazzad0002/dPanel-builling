@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as BaseResponse;
 
 class ServiceController extends Controller
 {
@@ -81,7 +82,7 @@ class ServiceController extends Controller
                 'activated_at' => $service->activated_at?->toIso8601String(),
                 'delete_after' => $service->delete_after?->toIso8601String(),
             ],
-            'customer' => $service->user->only(['name', 'email']),
+            'customer' => $service->user->only(['id', 'name', 'email']),
             'server' => $service->server?->only(['id', 'name']),
             'vps' => $service->isVps() ? [
                 ...$service->only(['vm_id', 'hostname']),
@@ -92,6 +93,7 @@ class ServiceController extends Controller
             'problems' => $status === ServiceStatus::Terminated ? []
                 : $service->orderItems()->tap(OrderItem::withProblem(...))->get()->map->only(['id', 'kind', 'plan_name', 'error']),
             'can' => [
+                'login' => $hasServer && $status === ServiceStatus::Active && ! $service->isVps(),
                 'suspend' => $hasServer && $status === ServiceStatus::Active,
                 'restore' => $hasServer && $service->canBeRestored(),
                 'terminate' => $hasServer && ! $isMoving && in_array($status, [ServiceStatus::Active, ServiceStatus::Suspended, ServiceStatus::Failed], true),
@@ -113,6 +115,17 @@ class ServiceController extends Controller
                 'created_at' => $event->created_at->toIso8601String(),
             ]),
         ]);
+    }
+
+    /** Into the control panel of the customer, with the same one-time link that they get. */
+    public function login(Service $service): BaseResponse
+    {
+        $url = '';
+        $this->attempt(function () use ($service, &$url): void {
+            $url = $this->services->loginUrl($service);
+        });
+
+        return Inertia::location($url);
     }
 
     public function retry(Service $service): RedirectResponse

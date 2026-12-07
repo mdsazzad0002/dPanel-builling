@@ -95,6 +95,9 @@ final class EmailTemplates
                 'The transfer code of {domain} was opened',
                 "With this code the domain can be moved to another registrar.\n\n".self::WARNING),
 
+            'login_link' => self::make('Account', 'Link to log in', ['minutes' => 'Minutes that the link works'],
+                'Your link to log in to {company}',
+                "Hello {name},\n\nThis link logs you in. It works once, for {minutes} minutes.\n\nIf you did not ask for it, ignore this email."),
             'ticket_answered' => self::make('Support', 'Ticket answered', ['ticket_number' => 'Ticket number', 'subject' => 'Subject of the ticket'],
                 'Answer to your ticket #{ticket_number}',
                 "Hello {name},\n\nWe have answered your ticket \"{subject}\".\n\nOpen it to read the answer or to reply."),

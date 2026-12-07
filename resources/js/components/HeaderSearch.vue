@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
-import { Globe, ReceiptText, Search, Server } from '@lucide/vue';
+import { Globe, ReceiptText, Search, Server, UserRound } from '@lucide/vue';
 import { onClickOutside, useDebounceFn, useEventListener } from '@vueuse/core';
 import { computed, ref, useTemplateRef } from 'vue';
 import { search } from '@/routes';
 import { search as adminSearch } from '@/routes/admin';
 
 type Result = {
-    type: 'service' | 'domain' | 'invoice';
+    type: 'customer' | 'service' | 'domain' | 'invoice';
     title: string;
     detail: string | null;
     url: string;
 };
 
-const icons = { service: Server, domain: Globe, invoice: ReceiptText };
+const icons = {
+    customer: UserRound,
+    service: Server,
+    domain: Globe,
+    invoice: ReceiptText,
+};
 
 const page = usePage();
 const isAdmin = computed(() => page.props.auth.user?.role === 'admin');

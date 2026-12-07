@@ -26,10 +26,12 @@ import {
     formatDateTime,
     formatMoney,
 } from '@/lib/format';
+import { show as showCustomer } from '@/routes/admin/customers';
 import { show as showInvoice } from '@/routes/admin/invoices';
 import { show as showServer } from '@/routes/admin/servers';
 import {
     index,
+    login,
     owner as changeOwner,
     plan as changePlan,
     restore,
@@ -51,7 +53,7 @@ const props = defineProps<{
         activated_at: string | null;
         delete_after: string | null;
     };
-    customer: { name: string; email: string };
+    customer: { id: number; name: string; email: string };
     server: { id: number; name: string } | null;
     vps: {
         vm_id: number | null;
@@ -67,6 +69,7 @@ const props = defineProps<{
         error: string;
     }[];
     can: {
+        login: boolean;
         suspend: boolean;
         restore: boolean;
         terminate: boolean;
@@ -163,6 +166,19 @@ const textLink =
                 ><ServiceStatusBadge :status="service.status"
             /></template>
 
+            <Button variant="outline" as-child
+                ><Link :href="showCustomer(customer.id)">Customer</Link></Button
+            >
+            <Form
+                v-if="can.login"
+                v-bind="login.form(service.id)"
+                v-slot="{ processing }"
+            >
+                <Button type="submit" variant="outline" :disabled="processing">
+                    <Spinner v-if="processing" />
+                    Open dPanel
+                </Button>
+            </Form>
             <Form
                 v-if="can.restore"
                 v-bind="restore.form(service.id)"

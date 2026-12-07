@@ -14,6 +14,7 @@ use App\Models\ServiceTransfer;
 use App\Models\Setting;
 use App\Models\Ticket;
 use App\Support\Branding;
+use App\Support\Impersonation;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -60,6 +61,7 @@ class HandleInertiaRequests extends Middleware
             'brand' => Branding::current(),
             'auth' => [
                 'user' => $request->user(),
+                'is_impersonated' => $request->user() !== null && Impersonation::by($request) !== null,
             ],
             // The number next to Invoices in the menu.
             'unpaid_invoices' => fn () => (int) $request->user()?->invoices()->where('status', InvoiceStatus::Unpaid)->count(),

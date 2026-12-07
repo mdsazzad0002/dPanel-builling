@@ -63,6 +63,7 @@ class InvoiceController extends Controller
 
         return Inertia::render('admin/invoices/Show', [
             'invoice' => $this->invoiceDetails($invoice),
+            'customer_id' => $invoice->user_id,
             'coupon' => $invoice->order?->coupon_code,
             'order_items' => $invoice->order?->items->map(fn (OrderItem $item) => [
                 ...$item->only(['id', 'plan_name', 'package_slug', 'cycle']), 'server' => $item->server?->name,

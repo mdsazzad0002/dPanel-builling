@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cycleLabels, formatDateTime, formatMoney } from '@/lib/format';
+import { show as showCustomer } from '@/routes/admin/customers';
 import { show as showDomain } from '@/routes/admin/domains';
 import { cancel, index, pdf } from '@/routes/admin/invoices';
 import { store as recordPayment } from '@/routes/admin/invoices/payments';
@@ -18,6 +19,7 @@ import type { InvoiceDetails, PaymentStatus } from '@/types/billing';
 
 defineProps<{
     invoice: InvoiceDetails;
+    customer_id: number;
     coupon: string | null;
     order_items: {
         id: number;
@@ -91,6 +93,9 @@ const statusLabels: Record<PaymentStatus, string> = {
             <template #status
                 ><InvoiceStatusBadge :invoice="invoice"
             /></template>
+            <Button variant="outline" as-child
+                ><Link :href="showCustomer(customer_id)">Customer</Link></Button
+            >
             <Button variant="outline" as-child
                 ><a :href="pdf(invoice.id).url">Download PDF</a></Button
             >

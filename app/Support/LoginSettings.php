@@ -21,6 +21,12 @@ final class LoginSettings
         return Setting::read('require_phone_verification') === '1' && self::smsDriver() !== null;
     }
 
+    /** Customers may log in with a link in an email. */
+    public static function allowsLink(): bool
+    {
+        return Setting::read('login_link_enabled') === '1';
+    }
+
     /** @return 'twilio'|'http'|'log'|null */
     public static function smsDriver(): ?string
     {

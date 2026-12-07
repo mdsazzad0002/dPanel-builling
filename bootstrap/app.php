@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureUserIsStaff;
 use App\Http\Middleware\EnsureUserIsVerified;
+use App\Http\Middleware\GuardImpersonation;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['staff' => EnsureUserIsStaff::class, 'verified' => EnsureUserIsVerified::class]);
 
         $middleware->web(append: [
+            GuardImpersonation::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

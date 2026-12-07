@@ -83,7 +83,7 @@ class DomainController extends Controller
                 'registered_at' => $domain->registered_at?->toIso8601String(),
                 'synced_at' => $domain->synced_at?->toIso8601String(),
             ],
-            'customer' => $domain->user->only(['name', 'email']),
+            'customer' => $domain->user->only(['id', 'name', 'email']),
             'owner' => $domain->orders()->whereNotNull('contact')->latest('id')->first()?->contact,
             'waiting' => $waiting->map(fn (DomainOrder $order) => [
                 ...$order->only(['id', 'action', 'years', 'nameservers', 'contact', 'error']),

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    ChartNoAxesColumn,
     Globe,
     HardDrive,
     House,
@@ -27,7 +28,9 @@ import {
 } from '@/components/ui/sidebar';
 import { settingPages } from '@/lib/settingPages';
 import { dashboard, home } from '@/routes';
+import { index as activity } from '@/routes/admin/activity';
 import { index as coupons } from '@/routes/admin/coupons';
+import { index as customers } from '@/routes/admin/customers';
 import { index as adminDomains } from '@/routes/admin/domains';
 import { index as adminInvoices } from '@/routes/admin/invoices';
 import { index as plans } from '@/routes/admin/plans';
@@ -62,6 +65,7 @@ const adminSections = computed<NavSection[]>(() => [
         title: 'Customers',
         icon: Users,
         items: [
+            { title: 'All customers', href: customers() },
             {
                 title: 'All hosting',
                 href: adminServices(),
@@ -108,6 +112,11 @@ const adminSections = computed<NavSection[]>(() => [
                 countOf: 'need attention',
             },
         ],
+    },
+    {
+        title: 'Reports',
+        icon: ChartNoAxesColumn,
+        items: [{ title: 'Activity', href: activity() }],
     },
     {
         title: 'Settings',

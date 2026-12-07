@@ -32,6 +32,7 @@ import {
     nameservers as changeNameservers,
     sync,
 } from '@/routes/admin/domains';
+import { show as showCustomer } from '@/routes/admin/customers';
 import { show as showInvoice } from '@/routes/admin/invoices';
 import type { InvoiceRow } from '@/types/billing';
 import type { DomainRow } from '@/types/domain';
@@ -58,7 +59,7 @@ const props = defineProps<{
         registered_at: string | null;
         synced_at: string | null;
     };
-    customer: { name: string; email: string };
+    customer: { id: number; name: string; email: string };
     owner: Contact | null;
     waiting: WaitingOrder[];
     /** By order; only there after the staff asked for them. */
@@ -196,6 +197,9 @@ const control =
             <template #status
                 ><DomainStatusBadge :status="domain.status"
             /></template>
+            <Button variant="outline" as-child
+                ><Link :href="showCustomer(customer.id)">Customer</Link></Button
+            >
 
             <Form
                 v-if="can.sync"

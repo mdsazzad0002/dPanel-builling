@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, Link } from '@inertiajs/vue3';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import SocialLogins from '@/components/SocialLogins.vue';
@@ -13,6 +13,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { register } from '@/routes';
 /* @end-chisel-registration */
 import { store } from '@/routes/login';
+import { create as loginLink } from '@/routes/login/link';
 import { request } from '@/routes/password';
 import type { SocialProvider } from '@/types';
 
@@ -26,6 +27,7 @@ defineOptions({
 defineProps<{
     status?: string;
     canResetPassword: boolean;
+    canUseLink: boolean;
     providers: SocialProvider[];
 }>();
 </script>
@@ -104,6 +106,11 @@ defineProps<{
                 <Spinner v-if="processing" />
                 Log in
             </Button>
+            <Button v-if="canUseLink" variant="outline" class="w-full" as-child
+                ><Link :href="loginLink()"
+                    >Email me a link instead</Link
+                ></Button
+            >
         </div>
 
         <!-- @chisel-registration -->
