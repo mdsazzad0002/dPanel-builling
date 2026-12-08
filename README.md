@@ -9,6 +9,8 @@ Sell hosting, virtual servers and domains. It takes the order and the payment, m
 - Payments through SSLCommerz (also bKash and Nagad), PayPal, or by hand
 - dPanel hosting and Proxmox virtual servers, on as many servers as you have; the limits of a plan are set here
 - Domains through ResellerClub (LogicBoxes) or by hand, and a DNS editor
+- One hosting package for each customer, with what they use of it; others can help with their websites through Shared access in dPanel
+- Taking over accounts, websites and packages that were made on a dPanel server, and removing those you do not want
 - Moving hosting from one dPanel server to another, with mail and DNS records
 - Support tickets, an income report, an activity log, and staff who only answer tickets
 

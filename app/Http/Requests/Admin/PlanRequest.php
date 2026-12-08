@@ -31,6 +31,15 @@ class PlanRequest extends FormRequest
         'emails_per_day' => [0, 10000000],
     ];
 
+    /** What dPanel lets a plan give, and what a new plan starts with. */
+    public const PERMISSIONS = [
+        'manage_websites', 'use_file_manager', 'manage_ssl', 'manage_cron_jobs', 'manage_redis', 'manage_git', 'use_terminal',
+        'manage_dns', 'manage_email', 'manage_databases', 'manage_backups', 'manage_mail_dns', 'view_mail_health',
+    ];
+
+    /** Only for a reseller account. */
+    public const RESELLER_PERMISSIONS = ['manage_users', 'manage_php', 'manage_migrations', 'view_monitoring'];
+
     protected function prepareForValidation(): void
     {
         $features = $this->input('features');
@@ -67,6 +76,12 @@ class PlanRequest extends FormRequest
             ),
             'limits.enforce_storage' => [$unused, 'boolean'],
             'limits.block_bandwidth' => [$unused, 'boolean'],
+            'access' => [$unused, 'nullable', 'array:role,permissions'],
+            'access.role' => [$unused, 'required_with:access', Rule::in(['general', 'reseller'])],
+            'access.permissions' => [$unused, 'nullable', 'array'],
+            'access.permissions.*' => [$unused, 'string', 'distinct', Rule::in([
+                ...self::PERMISSIONS, ...($this->input('access.role') === 'reseller' ? self::RESELLER_PERMISSIONS : []),
+            ])],
             'features' => ['nullable', 'array', 'max:20'],
             'features.*' => ['string', 'max:150'],
             'category' => ['required', Rule::enum(PlanCategory::class)],
@@ -132,6 +147,16 @@ class PlanRequest extends FormRequest
         }
 
         return [...$limits, 'enforce_storage' => $this->boolean('limits.enforce_storage'), 'block_bandwidth' => $this->boolean('limits.block_bandwidth')];
+    }
+
+    /** @return array{role: string, permissions: list<string>}|null null leaves the rights to dPanel */
+    public function access(): ?array
+    {
+        if (filled($this->input('package_slug')) || ! $this->has('access.role')) {
+            return null;
+        }
+
+        return ['role' => $this->string('access.role')->value(), 'permissions' => array_values(array_map(strval(...), (array) $this->input('access.permissions')))];
     }
 
     /** @return list<string> packages that belong to one plan */

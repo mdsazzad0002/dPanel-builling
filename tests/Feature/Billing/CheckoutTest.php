@@ -44,16 +44,13 @@ class CheckoutTest extends BillingTestCase
         $this->assertSame(0, Order::query()->count());
     }
 
-    public function test_one_customer_gets_one_account_on_a_server(): void
+    public function test_one_customer_has_one_hosting_package(): void
     {
         $first = $this->invoice();
         $this->order()->assertSessionHasErrors('order');
+        $this->addServer();
+        $this->order()->assertSessionHasErrors('order');
 
-        $second = $this->addServer();
-        $this->order()->assertSessionHasNoErrors();
-        $this->assertSame($second->id, Order::query()->latest('id')->firstOrFail()->items[0]->server_id);
-
-        // A cancelled order frees its server again.
         app(PaymentRecorder::class)->cancel($first);
         $this->order()->assertSessionHasNoErrors();
     }

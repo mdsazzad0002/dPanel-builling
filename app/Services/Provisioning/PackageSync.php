@@ -43,7 +43,7 @@ class PackageSync
     /** @param array<string, int|bool> $limits */
     private function put(Server $server, Plan $plan, array $limits): void
     {
-        (new DpanelClient($server))->savePlan($plan->package_slug, $plan->name, $limits);
+        (new DpanelClient($server))->savePlan($plan->package_slug, $plan->name, $limits, $plan->access);
         $server->packages()->updateOrCreate(['slug' => $plan->package_slug], ['name' => $plan->name, ...Arr::only($limits, ['storage_mb', 'websites', 'databases', 'mailboxes', 'bandwidth_gb'])]);
     }
 

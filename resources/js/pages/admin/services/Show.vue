@@ -7,6 +7,7 @@ import TransferPanel from '@/components/admin/TransferPanel.vue';
 import InputError from '@/components/InputError.vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
 import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
+import ServiceUsage from '@/components/ServiceUsage.vue';
 import PageTabs from '@/components/PageTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,6 +43,7 @@ import {
 import { store as startTransfer } from '@/routes/admin/transfers';
 import type { InvoiceRow } from '@/types/billing';
 import type { ServiceRow } from '@/types/service';
+import type { ServiceUsage as ServiceUsageData } from '@/types/usage';
 import type { TransferRow } from '@/types/transfer';
 
 const props = defineProps<{
@@ -53,6 +55,7 @@ const props = defineProps<{
         activated_at: string | null;
         delete_after: string | null;
     };
+    usage?: ServiceUsageData | null;
     customer: { id: number; name: string; email: string };
     server: { id: number; name: string } | null;
     vps: {
@@ -130,6 +133,7 @@ const accountDetails = computed(() => [
 
 const actionLabels: Record<string, string> = {
     activated: 'Account made',
+    imported: 'Taken over from the panel',
     failed: 'Did not work',
     suspended: 'Suspended',
     restored: 'Restored',
@@ -375,6 +379,7 @@ const textLink =
                         </dl>
                     </section>
                 </div>
+                <ServiceUsage :usage="usage" />
             </template>
             <template #invoices>
                 <section
@@ -532,8 +537,8 @@ const textLink =
             </DialogDescription>
             <p v-if="!targets.length" class="text-sm">
                 No other active dPanel server has the package
-                {{ service.package_slug }}. Make it there in dPanel, then sync
-                the packages of that server.
+                {{ service.package_slug }}. Add that server to the plan, or give
+                the plan its own limits.
             </p>
             <Form
                 v-else

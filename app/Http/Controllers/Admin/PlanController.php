@@ -77,6 +77,7 @@ class PlanController extends Controller
                     default => Plan::newPackageSlug(),
                 },
                 'own_limits' => $limits,
+                'access' => $request->access(),
             ])->save();
             $plan->servers()->sync($request->serverIds());
 
@@ -114,6 +115,7 @@ class PlanController extends Controller
                 ...$plan->only(['id', 'name', 'description', 'category', 'is_public', 'is_featured', 'sort_order']),
                 'package_slug' => $plan->own_limits === null ? $plan->package_slug : '',
                 'limits' => $plan->own_limits,
+                'access' => $plan->access,
                 'features' => implode("\n", $plan->features ?? []),
                 'server_ids' => $plan->servers->pluck('id'),
                 'prices' => (object) $prices,
@@ -124,6 +126,7 @@ class PlanController extends Controller
                 'packages' => $server->packages->whereNotIn('slug', $own)->map->only(['slug', 'name'])->values(),
             ]),
             'categories' => array_map(fn (PlanCategory $category) => $category->toArray(), PlanCategory::cases()),
+            'permissions' => ['general' => PlanRequest::PERMISSIONS, 'reseller' => [...PlanRequest::PERMISSIONS, ...PlanRequest::RESELLER_PERMISSIONS]],
             'currency' => Currencies::main()->value,
             'other_currencies' => array_slice(Currencies::activeCodes(), 1),
             'cycles' => array_column(BillingCycle::cases(), 'value'),

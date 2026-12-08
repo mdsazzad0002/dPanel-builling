@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import PlanController from '@/actions/App/Http/Controllers/Admin/PlanController';
 import Heading from '@/components/Heading.vue';
 import FormSection from '@/components/admin/FormSection.vue';
+import PlanAccess from '@/components/admin/PlanAccess.vue';
 import PlanLimits from '@/components/admin/PlanLimits.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,7 @@ const props = defineProps<{
         /** Empty when its limits are set here. */
         package_slug: string;
         limits: Record<string, number | boolean> | null;
+        access: { role: string; permissions: string[] } | null;
         category: string;
         features: string;
         is_public: boolean;
@@ -52,6 +54,8 @@ const props = defineProps<{
         packages: { slug: string; name: string }[];
     }[];
     categories: { value: string; label: string; description: string }[];
+    /** What a plan may give to each kind of account. */
+    permissions: Record<string, string[]>;
     /** The main one, and those that follow from a rate. */
     currency: string;
     other_currencies: string[];
@@ -215,6 +219,12 @@ const control =
                     <PlanLimits
                         v-if="packageSlug === '' && canSetLimits"
                         :limits="plan?.limits ?? null"
+                        :errors="errors"
+                    />
+                    <PlanAccess
+                        v-if="packageSlug === '' && canSetLimits"
+                        :access="plan?.access ?? null"
+                        :permissions="permissions"
                         :errors="errors"
                     />
                     <fieldset v-if="matchingServers.length" class="space-y-2">

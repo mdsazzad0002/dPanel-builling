@@ -224,6 +224,20 @@ class PlanTest extends TestCase
         $this->post(route('admin.plans.store'), ['server_ids' => [Server::factory()->create(['type' => 'proxmox'])->id]] + $input)->assertSessionHasErrors('server_ids');
     }
 
+    public function test_the_account_and_its_permissions_go_along(): void
+    {
+        Http::fake(['*/plans/save' => Http::response(['ok' => true])]);
+        $input = $this->input(Server::factory()->create(), ['package_slug' => null, 'limits' => self::LIMITS]);
+        $this->actingAs($this->admin);
+        $this->post(route('admin.plans.store'), ['access' => ['role' => 'admin']] + $input)->assertSessionHasErrors('access.role');
+        $this->post(route('admin.plans.store'), ['access' => ['role' => 'general', 'permissions' => ['manage_users']]] + $input)->assertSessionHasErrors('access.permissions.0');
+
+        $access = ['role' => 'reseller', 'permissions' => ['manage_dns', 'manage_users']];
+        $this->post(route('admin.plans.store'), ['access' => $access] + $input)->assertSessionHasNoErrors();
+        $this->assertSame($access, Plan::query()->sole()->access);
+        Http::assertSent(fn (Request $request) => $request['role'] === 'reseller' && $request['permissions'] === ['manage_dns', 'manage_users']);
+    }
+
     public function test_the_sync_sends_limits_that_a_server_did_not_take(): void
     {
         Http::fake(['*/plans/save' => Http::sequence()->push(['message' => 'Not Found'], 404)->push(['ok' => true]), '*/v1/plans' => fn () => Http::response(['ok' => true, 'plans' => [[

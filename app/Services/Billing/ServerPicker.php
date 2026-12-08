@@ -3,6 +3,8 @@
 namespace App\Services\Billing;
 
 use App\Enums\ServerStatus;
+use App\Enums\ServerType;
+use App\Enums\ServiceStatus;
 use App\Models\OrderItem;
 use App\Models\Plan;
 use App\Models\Server;
@@ -23,6 +25,11 @@ class ServerPicker
     /** Call it in a transaction: the rows stay locked until the order is saved. */
     public function pick(Plan $plan, User $user): Server
     {
+        // Two orders at the same moment wait for each other.
+        User::query()->whereKey($user->id)->lockForUpdate()->first();
+        if (! $plan->isVps() && $this->hasHosting($user)) {
+            throw new BillingException(__('You already have hosting, or an order for it that is not paid. Each customer has one hosting package: upgrade it, or cancel the order first. Others can help with your websites through Shared access in the control panel.'));
+        }
         $servers = $plan->servers()->where('is_active', true)->where('status', '!=', ServerStatus::Down)
             ->whereHas('packages', fn (Builder $query) => $query->where('slug', $plan->package_slug))
             ->orderBy('servers.id')->lockForUpdate()->get();
@@ -38,6 +45,17 @@ class ServerPicker
         return $server ?? throw new BillingException($withRoom->isEmpty()
             ? __('This plan is sold out right now. Please try again later.')
             : __('You already have hosting, or an unpaid order, on the server of this plan. Pay or cancel that order first, upgrade the hosting you have, or contact us to get closed hosting back.'));
+    }
+
+    /** One person has one hosting package, on whatever server. Closed hosting and virtual servers do not count. */
+    public function hasHosting(User $user, ?Service $except = null): bool
+    {
+        $onDpanel = fn (Builder $query) => $query->where('type', ServerType::Dpanel);
+
+        return Service::query()->where('user_id', $user->id)->where('status', '!=', ServiceStatus::Terminated)->whereHas('server', $onDpanel)
+            ->when($except, fn (Builder $query, Service $service) => $query->whereKeyNot($service->id))->exists()
+            || OrderItem::holdingPlace()->whereNull('service_id')->whereHas('server', $onDpanel)
+                ->whereHas('order', fn (Builder $query) => $query->where('user_id', $user->id))->exists();
     }
 
     /**
@@ -56,7 +74,10 @@ class ServerPicker
         $extra = ServiceTransfer::holdingPlace()->where('user_id', $user->id)
             ->when($except, fn (Builder $query, Service $service) => $query->where('service_id', '!=', $service->id));
 
-        return $orders->pluck('server_id')->merge($extra->pluck('extra_server_id'))->filter()->unique()->values();
+        $imported = Service::withoutOrder()->where('user_id', $user->id)
+            ->when($except, fn (Builder $query, Service $service) => $query->whereKeyNot($service->id));
+
+        return $orders->pluck('server_id')->merge($extra->pluck('extra_server_id'))->merge($imported->pluck('server_id'))->filter()->unique()->values();
     }
 
     public function hasRoom(Server $server): bool
@@ -74,7 +95,9 @@ class ServerPicker
         $orders = OrderItem::holdingPlace()->whereIn('server_id', $ids)->selectRaw('server_id, count(*) as total')->groupBy('server_id')->pluck('total', 'server_id');
         $extra = ServiceTransfer::holdingPlace()->whereIn('extra_server_id', $ids)->selectRaw('extra_server_id, count(*) as total')->groupBy('extra_server_id')->pluck('total', 'extra_server_id');
 
-        return $servers->mapWithKeys(fn (Server $server) => [$server->id => (int) $orders->get($server->id, 0) + (int) $extra->get($server->id, 0)])->all();
+        $imported = Service::withoutOrder()->whereIn('server_id', $ids)->selectRaw('server_id, count(*) as total')->groupBy('server_id')->pluck('total', 'server_id');
+
+        return $servers->mapWithKeys(fn (Server $server) => [$server->id => (int) $orders->get($server->id, 0) + (int) $extra->get($server->id, 0) + (int) $imported->get($server->id, 0)])->all();
     }
 
     /** Addresses not taken, and not promised to an order that has no VPS yet. */

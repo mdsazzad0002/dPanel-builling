@@ -43,8 +43,9 @@ class DpanelClient
      * Makes our package or changes it, also for the accounts that have it.
      *
      * @param  array<string, int|bool>  $limits
+     * @param  array{role: string, permissions: list<string>}|null  $access
      */
-    public function savePlan(string $slug, string $name, array $limits): void
+    public function savePlan(string $slug, string $name, array $limits, ?array $access = null): void
     {
         try {
             $this->signed('/api/whmcs/v1/plans/save', [
@@ -53,6 +54,7 @@ class DpanelClient
                 ...Arr::mapWithKeys(Arr::except($limits, ['enforce_storage', 'block_bandwidth']), fn (int|bool $value, string $name) => ["max_{$name}" => (int) $value]),
                 'enforcement_mode' => $limits['enforce_storage'] ? 'enforce' : 'report',
                 'over_bandwidth_action' => $limits['block_bandwidth'] ? 'block' : 'notify',
+                ...($access ?? []),
             ], self::CHANGE_TIMEOUT);
         } catch (DpanelException $e) {
             throw $e->status === 404 ? new DpanelException(__('This dPanel is too old to take limits from here. Update it, or sell a package that was made on it.'), 404, true) : $e;
@@ -113,6 +115,68 @@ class DpanelClient
     public function terminate(string $externalId): array
     {
         return $this->account('/api/whmcs/v1/account/terminate', ['external_id' => $externalId]);
+    }
+
+    /** @return array<string, mixed> `accounts`, `websites` and `plans`, also those made on the panel */
+    public function inventory(): array
+    {
+        try {
+            return $this->signed('/api/whmcs/v1/inventory', timeout: self::CHANGE_TIMEOUT);
+        } catch (DpanelException $e) {
+            throw $e->status === 404 ? new DpanelException(__('This dPanel is too old to be synced. Update it first.'), 404, true) : $e;
+        }
+    }
+
+    /**
+     * What accounts use of their package, by external ID. An older dPanel does not know this.
+     *
+     * @param  list<string>|null  $externalIds  null for every account of ours
+     * @return array<string, array{resources: list<array<string, mixed>>, sampled_at: string|null}>
+     */
+    public function usage(?array $externalIds = null): array
+    {
+        $accounts = $this->signed('/api/whmcs/v1/usage', $externalIds === null ? [] : ['external_ids' => $externalIds])['accounts'] ?? null;
+        $usage = [];
+        foreach (is_array($accounts) ? $accounts : [] as $account) {
+            if (is_array($account) && is_string($account['external_id'] ?? null) && is_array($account['resources'] ?? null)) {
+                $usage[$account['external_id']] = [
+                    'resources' => array_values(array_filter($account['resources'], is_array(...))),
+                    'sampled_at' => is_string($account['sampled_at'] ?? null) ? $account['sampled_at'] : null,
+                ];
+            }
+        }
+
+        return $usage;
+    }
+
+    /** Takes over an account that exists. Its password and websites stay. Can be repeated. */
+    public function adopt(int $userId, string $email, string $externalId, string $package): bool
+    {
+        $account = $this->signed('/api/whmcs/v1/account/adopt', ['user_id' => $userId, 'email' => $email, 'external_id' => $externalId, 'plan_slug' => $package], self::CHANGE_TIMEOUT)['account'] ?? null;
+
+        return is_array($account) && ($account['suspended'] ?? false) === true;
+    }
+
+    /** Closes an account that no service here is for. dPanel keeps its data for 30 days. */
+    public function closeAccount(int $userId, string $email, ?string $externalId): void
+    {
+        $this->signed('/api/whmcs/v1/account/close', ['user_id' => $userId, 'email' => $email, 'external_id' => $externalId], self::CHANGE_TIMEOUT);
+    }
+
+    public function giveWebsite(string $id, string $domain, int $userId): void
+    {
+        $this->signed('/api/whmcs/v1/website/owner', ['website_id' => $id, 'domain' => $domain, 'user_id' => $userId], self::CHANGE_TIMEOUT);
+    }
+
+    /** To the trash of the panel, in the background. */
+    public function removeWebsite(string $id, string $domain): void
+    {
+        $this->signed('/api/whmcs/v1/website/remove', ['website_id' => $id, 'domain' => $domain], self::CHANGE_TIMEOUT);
+    }
+
+    public function deletePlan(string $slug): void
+    {
+        $this->signed('/api/whmcs/v1/plans/delete', ['slug' => $slug]);
     }
 
     public function loginUrl(string $externalId): string

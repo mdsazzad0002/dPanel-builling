@@ -5,6 +5,7 @@ namespace Tests\Feature\Services;
 use App\Enums\InvoiceStatus;
 use App\Enums\OrderItemKind;
 use App\Enums\OrderStatus;
+use App\Enums\ServiceStatus;
 use App\Models\Invoice;
 use App\Models\OrderItem;
 use App\Models\Plan;
@@ -128,16 +129,28 @@ class ClientServiceTest extends BillingTestCase
 
     public function test_the_page_lists_only_the_invoices_of_this_service(): void
     {
-        $service = $this->service();
-        // A customer can have one service on each server.
-        $this->addServer();
         $invoice = $this->invoice();
+        $service = $this->service(['status' => ServiceStatus::Terminated]);
         OrderItem::query()->where('order_id', $invoice->order_id)->update(['service_id' => $service->id]);
-        $this->addServer();
         $this->invoice();
+        $service->update(['status' => ServiceStatus::Active]);
 
         $this->get(route('services.show', $service))->assertInertia(fn (Assert $page) => $page
             ->has('invoices', 1)->where('invoices.0.id', $invoice->id));
+    }
+
+    public function test_the_customer_sees_what_they_use(): void
+    {
+        $service = $this->service();
+        $row = ['key' => 'disk', 'label' => 'Disk', 'used' => 250, 'limit' => 1000, 'unit' => 'MB', 'percent' => 25];
+        Http::fake([$this->server->url.'/api/whmcs/v1/usage' => Http::sequence()
+            ->push(['ok' => true, 'accounts' => [['external_id' => $service->external_id, 'resources' => [$row], 'sampled_at' => null]]])
+            ->push(['ok' => false, 'message' => 'Busy.'], 503)]);
+
+        $show = fn () => $this->actingAs($this->client)->get(route('services.show', $service))->assertOk();
+        $show()->assertInertia(fn (Assert $page) => $page->missing('usage')->loadDeferredProps(fn (Assert $page) => $page->where('usage.account.resources.0', $row)));
+        $show()->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $page) => $page->where('usage.account', null)));
+        Http::assertSent(fn ($request) => $request['external_ids'] === [$service->external_id]);
     }
 
     public function test_the_login_goes_to_the_control_panel(): void

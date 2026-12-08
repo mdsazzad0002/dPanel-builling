@@ -82,6 +82,7 @@ class ServiceController extends Controller
                 'activated_at' => $service->activated_at?->toIso8601String(),
                 'delete_after' => $service->delete_after?->toIso8601String(),
             ],
+            'usage' => $this->usageOf($service),
             'customer' => $service->user->only(['id', 'name', 'email']),
             'server' => $service->server?->only(['id', 'name']),
             'vps' => $service->isVps() ? [

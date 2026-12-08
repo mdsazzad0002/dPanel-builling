@@ -3,6 +3,7 @@ import { Form, Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import ServerController from '@/actions/App/Http/Controllers/Admin/ServerController';
 import ProxmoxSetup from '@/components/admin/ProxmoxSetup.vue';
+import ServerUsage from '@/components/admin/ServerUsage.vue';
 import ServerStatusBadge from '@/components/ServerStatusBadge.vue';
 import PageHeader from '@/components/admin/PageHeader.vue';
 import PageTabs from '@/components/PageTabs.vue';
@@ -10,7 +11,9 @@ import { Button } from '@/components/ui/button';
 import { formatDateTime, formatPercent, formatStorage } from '@/lib/format';
 import { edit, index } from '@/routes/admin/servers';
 import { show as revoke } from '@/routes/admin/servers/revoke';
+import { show as sync } from '@/routes/admin/servers/sync';
 import type { ServerPackage } from '@/types/plan';
+import type { ServerUsage as ServerUsageData } from '@/types/usage';
 import type {
     IpAddressRow,
     OsTemplate,
@@ -25,6 +28,7 @@ const props = defineProps<{
     packages_synced_at: string | null;
     ip_addresses: IpAddressRow[];
     templates: OsTemplate[];
+    usage?: ServerUsageData | null;
 }>();
 
 defineOptions({
@@ -33,6 +37,9 @@ defineOptions({
 
 const tabs = computed(() => [
     { key: 'overview', label: 'Overview' },
+    ...(props.server.type === 'proxmox'
+        ? []
+        : [{ key: 'usage', label: 'Customer usage' }]),
     {
         key: 'packages',
         label:
@@ -97,6 +104,9 @@ const figures = computed(() => [
                     processing ? 'Checking…' : 'Check now'
                 }}</Button>
             </Form>
+            <Button v-if="server.type === 'dpanel'" variant="outline" as-child>
+                <Link :href="sync(server.id)">Sync with panel</Link>
+            </Button>
             <Button variant="outline" as-child>
                 <Link :href="edit(server.id)">Edit</Link>
             </Button>
@@ -209,6 +219,7 @@ const figures = computed(() => [
                     </div>
                 </section>
             </template>
+            <template #usage><ServerUsage :usage="usage" /></template>
             <template #packages>
                 <ProxmoxSetup
                     v-if="server.type === 'proxmox'"
@@ -249,8 +260,8 @@ const figures = computed(() => [
                         v-if="!packages.length"
                         class="p-10 text-center text-sm text-muted-foreground"
                     >
-                        No packages found. Add a plan with its own limits, or
-                        create packages in dPanel and sync.
+                        No packages found. Add a plan with its own limits; it is
+                        sent to the servers you choose there.
                     </p>
                     <div v-else class="overflow-x-auto">
                         <table class="w-full text-left text-sm">

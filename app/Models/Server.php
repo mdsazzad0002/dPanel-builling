@@ -113,6 +113,12 @@ class Server extends Model
         return $this->hasMany(IpAddress::class)->orderBy('id');
     }
 
+    /** @return HasMany<ServerKeptItem, $this> */
+    public function keptItems(): HasMany
+    {
+        return $this->hasMany(ServerKeptItem::class);
+    }
+
     /** Customers have hosting or open orders here, or hosting is on its way to or from it. */
     public function isInUse(): bool
     {

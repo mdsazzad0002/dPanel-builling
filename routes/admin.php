@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\Admin\ServerRevokeController;
+use App\Http\Controllers\Admin\ServerSyncController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TaxRateController;
@@ -43,6 +44,8 @@ Route::middleware(['auth', 'verified', 'staff:admin', LogActivity::class])->pref
     Route::post('servers/{server}/check', [ServerController::class, 'check'])->middleware('throttle:20,1')->name('servers.check');
     Route::post('servers/{server}/packages', [ServerController::class, 'syncPackages'])->middleware('throttle:20,1')->name('servers.packages.sync');
     Route::resource('servers', ServerController::class);
+    Route::get('servers/{server}/sync', [ServerSyncController::class, 'show'])->middleware('throttle:30,1')->name('servers.sync.show');
+    Route::post('servers/{server}/sync', [ServerSyncController::class, 'store'])->middleware('throttle:10,1')->name('servers.sync.store');
     Route::get('servers/{server}/revoke', [ServerRevokeController::class, 'show'])->name('servers.revoke.show');
     Route::post('servers/{server}/revoke', [ServerRevokeController::class, 'store'])->name('servers.revoke.store');
     Route::post('servers/{server}/revoke/move', [ServerRevokeController::class, 'move'])->middleware('throttle:10,1')->name('servers.revoke.move');

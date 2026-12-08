@@ -11,6 +11,7 @@ use App\Models\ServerCheck;
 use App\Models\ServerPackage;
 use App\Models\Service;
 use App\Services\Monitoring\ServerMonitor;
+use App\Services\Provisioning\DpanelClient;
 use App\Services\Provisioning\PackageSync;
 use App\Services\Provisioning\ProvisioningException;
 use Illuminate\Http\RedirectResponse;
@@ -57,6 +58,7 @@ class ServerController extends Controller
                 'customer' => $address->service?->user->name,
             ]) : [],
             'templates' => array_values($server->templates()),
+            'usage' => $server->isProxmox() || ! $server->is_active ? null : Inertia::defer(fn () => $this->usage($server)),
             'packages_synced_at' => $server->packages_synced_at?->toIso8601String(),
             'checks' => $server->checks()->latest('id')->limit(50)->get()->map($this->presentCheck(...)),
         ]);
@@ -121,6 +123,19 @@ class ServerController extends Controller
         }
 
         return to_route('admin.servers.show', $server);
+    }
+
+    /** @return array{error: string|null, accounts: list<array<string, mixed>>} what each customer on it uses */
+    private function usage(Server $server): array
+    {
+        try {
+            $usage = (new DpanelClient($server))->usage();
+        } catch (ProvisioningException $e) {
+            return ['error' => $e->getMessage(), 'accounts' => []];
+        }
+
+        return ['error' => null, 'accounts' => array_values(Service::query()->with('user')->whereIn('external_id', array_keys($usage))->orderBy('id')->get()
+            ->map(fn (Service $service) => ['service_id' => $service->id, 'plan_name' => $service->plan_name, 'email' => $service->user->email, ...$usage[$service->external_id]])->all())];
     }
 
     /** @return array<string, mixed> */

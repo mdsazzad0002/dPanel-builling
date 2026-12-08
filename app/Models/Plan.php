@@ -24,6 +24,7 @@ use Illuminate\Support\Str;
  * @property string|null $description
  * @property string $package_slug
  * @property array<string, int|bool>|null $own_limits
+ * @property array{role: string, permissions: list<string>}|null $access with own limits: the kind of account and the most it may do
  * @property PlanCategory $category
  * @property list<string>|null $features
  * @property bool $is_public
@@ -32,7 +33,7 @@ use Illuminate\Support\Str;
  * @property-read Collection<int, PlanPrice> $prices
  * @property-read Collection<int, Server> $servers
  */
-#[Fillable(['name', 'description', 'package_slug', 'own_limits', 'category', 'features', 'is_public', 'is_featured', 'sort_order'])]
+#[Fillable(['name', 'description', 'package_slug', 'own_limits', 'access', 'category', 'features', 'is_public', 'is_featured', 'sort_order'])]
 class Plan extends Model
 {
     /** @use HasFactory<PlanFactory> */
@@ -41,7 +42,7 @@ class Plan extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['category' => PlanCategory::class, 'features' => 'array', 'own_limits' => 'array', 'is_public' => 'boolean', 'is_featured' => 'boolean', 'sort_order' => 'integer'];
+        return ['category' => PlanCategory::class, 'features' => 'array', 'own_limits' => 'array', 'access' => 'array', 'is_public' => 'boolean', 'is_featured' => 'boolean', 'sort_order' => 'integer'];
     }
 
     /** dPanel knows our packages by this prefix and does not let anyone edit them there. */

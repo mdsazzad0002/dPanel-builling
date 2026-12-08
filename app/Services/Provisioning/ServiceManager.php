@@ -82,6 +82,9 @@ class ServiceManager
             if (! $service->canBeRestored()) {
                 throw new BillingException(__('This service cannot be restored.'));
             }
+            if ($service->status === ServiceStatus::Terminated && ! $service->isVps() && $this->picker->hasHosting($service->user, $service)) {
+                throw new BillingException(__('The customer has other hosting now. Each customer has one hosting package.'));
+            }
             $panelUserId = $this->provisioner($service)->unsuspend($service);
             DB::transaction(function () use ($service, $staff, $panelUserId): void {
                 $values = ['status' => ServiceStatus::Active, 'suspend_reason' => null, 'suspended_for_invoice_id' => null, 'delete_after' => null];
@@ -149,6 +152,9 @@ class ServiceManager
             // dPanel has one account for each email on a server.
             if (! $service->isVps() && $this->picker->serversOf($to, $service)->contains($service->server_id)) {
                 throw new BillingException(__(':name already has an account, or an open order, on the same server.', ['name' => $to->name]));
+            }
+            if (! $service->isVps() && $this->picker->hasHosting($to, $service)) {
+                throw new BillingException(__(':name already has hosting. Each customer has one hosting package.', ['name' => $to->name]));
             }
             foreach (array_filter([$this->openUpgrade($service), $this->openRenewal($service)]) as $item) {
                 $invoice = $item->order->status === OrderStatus::Paid ? null : Invoice::query()->where('order_id', $item->order_id)->first();
