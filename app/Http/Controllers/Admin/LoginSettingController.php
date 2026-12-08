@@ -15,7 +15,7 @@ use Inertia\Response;
 
 class LoginSettingController extends Controller
 {
-    private const SWITCHES = ['require_email_verification', 'require_phone_verification', 'google_enabled', 'facebook_enabled'];
+    private const SWITCHES = ['require_email_verification', 'require_phone_verification', 'login_link_enabled', 'google_enabled', 'facebook_enabled'];
 
     private const TEXTS = ['google_client_id', 'facebook_client_id', 'sms_driver', 'twilio_sid', 'twilio_from', 'sms_http_url', 'sms_http_method', 'sms_http_success'];
 
@@ -45,6 +45,7 @@ class LoginSettingController extends Controller
         $data = $request->validate([
             'require_email_verification' => ['required', 'boolean'],
             'require_phone_verification' => ['required', 'boolean'],
+            'login_link_enabled' => ['sometimes', 'boolean'],
             'google_enabled' => ['required', 'boolean'],
             'facebook_enabled' => ['required', 'boolean'],
             'google_client_id' => ['nullable', 'required_if_accepted:google_enabled', 'string', 'max:255'],

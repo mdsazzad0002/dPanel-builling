@@ -44,7 +44,7 @@ class AdminAreaTest extends DomainTestCase
 
         $this->actingAs($this->admin)->get(route('admin.invoices.index', ['filter' => 'review']))->assertInertia(fn (Assert $page) => $page
             ->where('staff_todo.invoices', 1)->has('invoices.data', 1)->where('invoices.data.0.in_review', true)
-            ->where('counts', ['' => 1, 'review' => 1, 'unpaid' => 1, 'overdue' => 0, 'paid' => 0, 'cancelled' => 0]));
+            ->where('counts', ['' => 1, 'review' => 1, 'unpaid' => 1, 'overdue' => 0, 'paid' => 0, 'refunded' => 0, 'cancelled' => 0]));
         $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
             ->where('latest.invoices.0.number', $invoice->number)->where('latest.invoices.0.customer', $this->client->name));
     }

@@ -4,12 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Models\TaxRate;
 use App\Services\Billing\InvoiceMaker;
 use App\Services\Payments\GatewayManager;
 use App\Services\Payments\OnlineGateway;
 use App\Services\Payments\PaymentGateway;
+use App\Support\Countries;
 use App\Support\Money;
-use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,8 @@ class BillingSettingController extends Controller
                 'tax_name' => Setting::read('tax_name'),
                 'tax_rate' => Setting::read('tax_rate', '0'),
             ],
+            'tax_rates' => TaxRate::query()->orderBy('country')->get()->map(fn (TaxRate $rate) => [...$rate->only(['country', 'name']), 'rate' => Money::toDecimal($rate->rate)]),
+            'countries' => Countries::codes(),
             'gateways' => array_values(array_map(function (PaymentGateway $gateway) use ($gateways): array {
                 $setting = $gateways->setting($gateway->key());
 
@@ -59,11 +62,7 @@ class BillingSettingController extends Controller
             'invoice_prefix' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9\/_-]+$/D'],
             'invoice_due_days' => ['required', 'integer', 'min:1', 'max:90'],
             'tax_name' => ['nullable', 'string', 'max:30'],
-            'tax_rate' => ['bail', 'required', 'string', 'regex:'.Money::PATTERN, function (string $attribute, string $value, Closure $fail): void {
-                if (Money::toMinor($value) > 10000) {
-                    $fail(__('The tax cannot be more than 100%.'));
-                }
-            }],
+            'tax_rate' => TaxRateController::rules(),
         ]));
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);
 

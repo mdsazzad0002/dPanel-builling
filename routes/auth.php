@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Auth\ImpersonationController;
+use App\Http\Controllers\Auth\LoginLinkController;
 use App\Http\Controllers\Auth\PhoneController;
 use App\Http\Controllers\Auth\SocialLoginController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -15,6 +17,17 @@ Route::prefix('auth/{provider}')->name('social.')->middleware('throttle:20,1')->
         Route::delete('/', [SocialLoginController::class, 'disconnect'])->middleware(RequirePassword::class)->name('disconnect');
     });
 });
+
+Route::middleware(['guest', 'throttle:10,1'])->prefix('login/link')->name('login.link.')->group(function () {
+    Route::get('/', [LoginLinkController::class, 'create'])->name('create');
+    Route::post('/', [LoginLinkController::class, 'store'])->name('store');
+    Route::get('{token}', [LoginLinkController::class, 'show'])->where('token', '[A-Za-z0-9]{64}')->name('show');
+    Route::post('{token}', [LoginLinkController::class, 'use'])->where('token', '[A-Za-z0-9]{64}')->name('use');
+});
+
+Route::get('login/as/{token}', [ImpersonationController::class, 'start'])->where('token', '[A-Za-z0-9]{64}')
+    ->middleware(['auth', 'staff:admin'])->name('login.as');
+Route::post('login/back', [ImpersonationController::class, 'stop'])->middleware('auth')->name('login.back');
 
 Route::middleware('auth')->prefix('phone')->name('phone.')->group(function () {
     Route::get('/', [PhoneController::class, 'edit'])->name('edit');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Concerns\FinishesLogin;
 use App\Enums\SocialProvider;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
@@ -14,11 +15,9 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
-use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
 use Laravel\Socialite\AbstractUser;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Contracts\User as SocialUser;
@@ -29,6 +28,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SocialLoginController extends Controller
 {
+    use FinishesLogin;
+
     private const INTENT = 'social.intent';
 
     public function login(Request $request, SocialProvider $provider): Response
@@ -116,20 +117,7 @@ class SocialLoginController extends Controller
             }
         }
 
-        if ($user->hasEnabledTwoFactorAuthentication()) {
-            $request->session()->put(['login.id' => $user->getKey(), 'login.remember' => false]);
-            TwoFactorAuthenticationChallenged::dispatch($user);
-
-            return to_route('two-factor.login');
-        }
-
-        Auth::login($user);
-        $request->session()->regenerate();
-        if (! $user->hasPassword()) {
-            $request->session()->passwordConfirmed();
-        }
-
-        return redirect()->intended(route('dashboard'));
+        return $this->finishLoginOf($request, $user);
     }
 
     /** Null when the email belongs to an account that this login may not enter. */

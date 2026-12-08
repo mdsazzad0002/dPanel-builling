@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BillingCycle;
 use App\Enums\Currency;
 use App\Enums\InvoiceStatus;
+use App\Enums\OrderItemKind;
 use App\Enums\ServiceStatus;
 use App\Support\Automation;
 use Carbon\CarbonImmutable;
@@ -144,6 +145,16 @@ class Service extends Model
     {
         $query->where('status', ServiceStatus::Suspended)->whereHas('suspendedFor', fn (Builder $query) => $query
             ->where('status', InvoiceStatus::Unpaid)->where('due_at', '<=', now()->subDays(Automation::terminateDays())));
+    }
+
+    /**
+     * On its server without an order: it was made on the panel and taken over.
+     *
+     * @return Builder<self>
+     */
+    public static function withoutOrder(): Builder
+    {
+        return self::query()->where(self::onServer(...))->whereDoesntHave('orderItems', fn (Builder $query) => $query->where('kind', OrderItemKind::New));
     }
 
     /**

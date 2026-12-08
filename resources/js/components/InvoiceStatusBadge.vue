@@ -23,5 +23,8 @@ const isOverdue = computed(
     <StatusPill v-else-if="invoice.status === 'paid'" tone="green"
         >Paid</StatusPill
     >
+    <StatusPill v-else-if="invoice.status === 'refunded'" tone="sky"
+        >Refunded</StatusPill
+    >
     <StatusPill v-else tone="gray">Cancelled</StatusPill>
 </template>

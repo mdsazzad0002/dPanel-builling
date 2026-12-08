@@ -38,7 +38,7 @@ class ServiceUpgrader
                 $price = $plan->priceIn($service->currency, $service->cycle);
 
                 return $price !== null && $price->amount > $service->amount
-                    ? ['plan' => $plan, 'price' => $price, 'quote' => Quote::of($this->charge($service, $price->amount), $service->currency)]
+                    ? ['plan' => $plan, 'price' => $price, 'quote' => Quote::of($this->charge($service, $price->amount), $service->currency, $service->user->profile?->country)]
                     : null;
             })
             ->filter()->sortBy(fn (array $option) => $option['price']->amount)->values();

@@ -13,7 +13,8 @@ import { create, edit, index } from '@/routes/admin/plans';
 type Plan = {
     id: number;
     name: string;
-    package_slug: string;
+    /** Null when its limits are set here. */
+    package: string | null;
     is_public: boolean;
     is_featured: boolean;
     category: string;
@@ -57,7 +58,7 @@ const groups = computed(() => {
             props.plans.filter(
                 (plan) =>
                     plan.category === name &&
-                    `${plan.name} ${plan.package_slug}`
+                    `${plan.name} ${plan.package ?? ''}`
                         .toLowerCase()
                         .includes(text),
             ),
@@ -167,7 +168,9 @@ function price(plan: Plan, cycle: string): string {
                                     ></span
                                 >
                                 <span class="text-xs text-muted-foreground">{{
-                                    plan.package_slug
+                                    plan.package
+                                        ? `Package ${plan.package}`
+                                        : 'Own limits'
                                 }}</span>
                             </td>
                             <td

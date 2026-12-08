@@ -331,6 +331,8 @@ class ServiceTransferTest extends BillingTestCase
     public function test_the_customer_cannot_order_on_either_server_until_the_old_account_is_deleted(): void
     {
         $this->confirm($this->work($this->start()));
+        // Closed hosting does not stop a new order, its account on the server does.
+        $this->service->refresh()->update(['status' => ServiceStatus::Terminated, 'delete_after' => now()->addDays(90)]);
 
         $this->order()->assertSessionHasErrors('order');
         $this->travel(33)->days();

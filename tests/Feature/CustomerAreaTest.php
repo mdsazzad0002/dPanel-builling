@@ -70,7 +70,7 @@ class CustomerAreaTest extends DomainTestCase
         $this->assertSame([], $this->names('invoices', 'number', ['search' => 'INV-4']));
 
         $this->get(route('invoices.index'))->assertInertia(fn (Assert $page) => $page
-            ->where('counts', ['' => 3, 'unpaid' => 2, 'overdue' => 1, 'paid' => 1, 'cancelled' => 0])
+            ->where('counts', ['' => 3, 'unpaid' => 2, 'overdue' => 1, 'paid' => 1, 'refunded' => 0, 'cancelled' => 0])
             ->where('unpaid_invoices', 2));
     }
 

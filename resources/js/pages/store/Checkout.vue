@@ -63,14 +63,23 @@ const price = computed(
         props.prices.find((item) => item.cycle === props.cycle) ??
         props.prices[0],
 );
+// The tax depends on it.
+const country = ref(props.profile?.country ?? '');
+
 // The server does the sums. What is filled in below stays.
-function reload(changes: { cycle?: string; coupon?: string }): void {
+function reload(changes: {
+    cycle?: string;
+    coupon?: string;
+    country?: string;
+}): void {
+    country.value = changes.country ?? country.value;
     router.get(
         show(props.plan.id).url,
         {
             currency: props.currency,
             cycle: changes.cycle ?? props.cycle,
             coupon: changes.coupon ?? props.coupon ?? '',
+            country: country.value,
         },
         { preserveState: true, preserveScroll: true, replace: true },
     );
@@ -229,6 +238,7 @@ function reload(changes: { cycle?: string; coupon?: string }): void {
                         :profile="profile"
                         :countries="countries"
                         :errors="errors"
+                        @country="reload({ country: $event })"
                     />
                 </fieldset>
             </div>

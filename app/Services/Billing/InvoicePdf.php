@@ -16,15 +16,25 @@ class InvoicePdf
         // Nothing is loaded from outside and no PHP runs in the template.
         $pdf = new Dompdf(new Options(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']));
         $pdf->setPaper('A4');
-        $pdf->loadHtml(view('pdf.invoice', [
+        $pdf->loadHtml($this->html($invoice), 'UTF-8');
+        $pdf->render();
+
+        return (string) $pdf->output();
+    }
+
+    /**
+     * The same page for a browser to print. Dompdf cannot join the letters of
+     * scripts such as Bangla, Hindi and Arabic; a browser can.
+     */
+    public function html(Invoice $invoice, bool $print = false): string
+    {
+        return view('pdf.invoice', [
             'invoice' => $invoice->loadMissing('items'),
             'paid' => $invoice->paidAmount(),
             'logo' => $this->logo(),
             'color' => Branding::current()['color'] ?? '#171717',
-        ])->render(), 'UTF-8');
-        $pdf->render();
-
-        return (string) $pdf->output();
+            'print' => $print,
+        ])->render();
     }
 
     private function logo(): ?string

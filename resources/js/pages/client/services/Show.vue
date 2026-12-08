@@ -21,6 +21,7 @@ import { computed } from 'vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
 import PageTabs from '@/components/PageTabs.vue';
 import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
+import ServiceUsage from '@/components/ServiceUsage.vue';
 import VpsPanel from '@/components/VpsPanel.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -36,6 +37,7 @@ import { index as dnsIndex } from '@/routes/services/dns';
 import type { InvoiceRow } from '@/types/billing';
 import type { PackageLimits } from '@/types/plan';
 import type { CustomerServiceRow, VpsDetails, VpsState } from '@/types/service';
+import type { ServiceUsage as ServiceUsageData } from '@/types/usage';
 
 const props = defineProps<{
     service: CustomerServiceRow & {
@@ -70,6 +72,7 @@ const props = defineProps<{
     vps: VpsDetails | null;
     /** Deferred: undefined while it loads, null when Proxmox does not answer. */
     vps_state?: VpsState | null;
+    usage?: ServiceUsageData | null;
 }>();
 
 defineOptions({
@@ -367,6 +370,8 @@ const tabs = computed(() =>
                     :vps="vps"
                     :state="vps_state"
                 />
+
+                <ServiceUsage :usage="usage" />
 
                 <section
                     v-if="current.length && service.status !== 'terminated'"

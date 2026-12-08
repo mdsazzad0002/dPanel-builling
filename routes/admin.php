@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\AutomationSettingController;
 use App\Http\Controllers\Admin\BillingSettingController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\CurrencyController;
+use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\DomainController;
 use App\Http\Controllers\Admin\DomainSettingController;
 use App\Http\Controllers\Admin\EmailTemplateController;
@@ -12,21 +14,38 @@ use App\Http\Controllers\Admin\IpAddressController;
 use App\Http\Controllers\Admin\LoginSettingController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\RefundController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\Admin\ServerRevokeController;
+use App\Http\Controllers\Admin\ServerSyncController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\TaxRateController;
+use App\Http\Controllers\Admin\TicketController;
 use App\Http\Controllers\Admin\TldController;
 use App\Http\Controllers\Admin\TransferController;
 use App\Http\Controllers\Admin\VpsPackageController;
+use App\Http\Middleware\LogActivity;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('admin.')->group(function () {
+// Staff answer tickets; everything else is for administrators.
+Route::middleware(['auth', 'verified', 'staff', LogActivity::class])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('tickets', [TicketController::class, 'index'])->name('tickets.index');
+    Route::get('tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
+    Route::post('tickets/{ticket}/replies', [TicketController::class, 'reply'])->name('tickets.reply');
+    Route::put('tickets/{ticket}/assignee', [TicketController::class, 'assign'])->name('tickets.assign');
+    Route::post('tickets/{ticket}/close', [TicketController::class, 'close'])->name('tickets.close');
+});
+
+Route::middleware(['auth', 'verified', 'staff:admin', LogActivity::class])->prefix('admin')->name('admin.')->group(function () {
     Route::get('search', SearchController::class)->middleware('throttle:120,1')->name('search');
     Route::post('servers/{server}/check', [ServerController::class, 'check'])->middleware('throttle:20,1')->name('servers.check');
     Route::post('servers/{server}/packages', [ServerController::class, 'syncPackages'])->middleware('throttle:20,1')->name('servers.packages.sync');
     Route::resource('servers', ServerController::class);
+    Route::get('servers/{server}/sync', [ServerSyncController::class, 'show'])->middleware('throttle:30,1')->name('servers.sync.show');
+    Route::post('servers/{server}/sync', [ServerSyncController::class, 'store'])->middleware('throttle:10,1')->name('servers.sync.store');
     Route::get('servers/{server}/revoke', [ServerRevokeController::class, 'show'])->name('servers.revoke.show');
     Route::post('servers/{server}/revoke', [ServerRevokeController::class, 'store'])->name('servers.revoke.store');
     Route::post('servers/{server}/revoke/move', [ServerRevokeController::class, 'move'])->middleware('throttle:10,1')->name('servers.revoke.move');
@@ -46,8 +65,21 @@ Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('a
     Route::post('payments/{payment}/approve', [PaymentController::class, 'approve'])->name('payments.approve');
     Route::post('payments/{payment}/reject', [PaymentController::class, 'reject'])->name('payments.reject');
 
+    Route::post('payments/{payment}/refunds', [RefundController::class, 'store'])->middleware('throttle:10,1')->name('payments.refund');
+    Route::post('refunds/{refund}/decide', [RefundController::class, 'decide'])->name('refunds.decide');
+
+    Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
+    Route::get('customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+    Route::put('customers/{customer}/role', [CustomerController::class, 'role'])->name('customers.role');
+    Route::post('customers/{customer}/login', [CustomerController::class, 'login'])->middleware('throttle:20,1')->name('customers.login');
+    Route::post('customers/{customer}/credit', [CustomerController::class, 'credit'])->name('customers.credit');
+    Route::get('reports', [ReportController::class, 'show'])->name('reports.show');
+    Route::get('reports/export', [ReportController::class, 'export'])->middleware('throttle:10,1')->name('reports.export');
+    Route::get('activity', ActivityController::class)->name('activity.index');
+
     Route::get('services', [ServiceController::class, 'index'])->name('services.index');
     Route::get('services/{service}', [ServiceController::class, 'show'])->name('services.show');
+    Route::post('services/{service}/login', [ServiceController::class, 'login'])->middleware('throttle:20,1')->name('services.login');
     Route::post('services/{service}/retry', [ServiceController::class, 'retry'])->name('services.retry');
     Route::post('services/{service}/suspend', [ServiceController::class, 'suspend'])->name('services.suspend');
     Route::post('services/{service}/restore', [ServiceController::class, 'restore'])->name('services.restore');
@@ -78,6 +110,8 @@ Route::middleware(['auth', 'verified', 'staff:admin'])->prefix('admin')->name('a
 
     Route::get('billing', [BillingSettingController::class, 'edit'])->name('billing.edit');
     Route::put('billing', [BillingSettingController::class, 'update'])->name('billing.update');
+    Route::post('tax-rates', [TaxRateController::class, 'store'])->name('tax-rates.store');
+    Route::delete('tax-rates/{rate}', [TaxRateController::class, 'destroy'])->name('tax-rates.destroy');
     Route::put('billing/gateways/{gateway}', [BillingSettingController::class, 'gateway'])->name('billing.gateway');
 
     Route::post('currencies/{currency}/main', [CurrencyController::class, 'main'])->name('currencies.main');

@@ -7,6 +7,7 @@ import TransferPanel from '@/components/admin/TransferPanel.vue';
 import InputError from '@/components/InputError.vue';
 import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue';
 import ServiceStatusBadge from '@/components/ServiceStatusBadge.vue';
+import ServiceUsage from '@/components/ServiceUsage.vue';
 import PageTabs from '@/components/PageTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -26,10 +27,12 @@ import {
     formatDateTime,
     formatMoney,
 } from '@/lib/format';
+import { show as showCustomer } from '@/routes/admin/customers';
 import { show as showInvoice } from '@/routes/admin/invoices';
 import { show as showServer } from '@/routes/admin/servers';
 import {
     index,
+    login,
     owner as changeOwner,
     plan as changePlan,
     restore,
@@ -40,6 +43,7 @@ import {
 import { store as startTransfer } from '@/routes/admin/transfers';
 import type { InvoiceRow } from '@/types/billing';
 import type { ServiceRow } from '@/types/service';
+import type { ServiceUsage as ServiceUsageData } from '@/types/usage';
 import type { TransferRow } from '@/types/transfer';
 
 const props = defineProps<{
@@ -51,7 +55,8 @@ const props = defineProps<{
         activated_at: string | null;
         delete_after: string | null;
     };
-    customer: { name: string; email: string };
+    usage?: ServiceUsageData | null;
+    customer: { id: number; name: string; email: string };
     server: { id: number; name: string } | null;
     vps: {
         vm_id: number | null;
@@ -67,6 +72,7 @@ const props = defineProps<{
         error: string;
     }[];
     can: {
+        login: boolean;
         suspend: boolean;
         restore: boolean;
         terminate: boolean;
@@ -127,6 +133,7 @@ const accountDetails = computed(() => [
 
 const actionLabels: Record<string, string> = {
     activated: 'Account made',
+    imported: 'Taken over from the panel',
     failed: 'Did not work',
     suspended: 'Suspended',
     restored: 'Restored',
@@ -163,6 +170,19 @@ const textLink =
                 ><ServiceStatusBadge :status="service.status"
             /></template>
 
+            <Button variant="outline" as-child
+                ><Link :href="showCustomer(customer.id)">Customer</Link></Button
+            >
+            <Form
+                v-if="can.login"
+                v-bind="login.form(service.id)"
+                v-slot="{ processing }"
+            >
+                <Button type="submit" variant="outline" :disabled="processing">
+                    <Spinner v-if="processing" />
+                    Open dPanel
+                </Button>
+            </Form>
             <Form
                 v-if="can.restore"
                 v-bind="restore.form(service.id)"
@@ -359,6 +379,7 @@ const textLink =
                         </dl>
                     </section>
                 </div>
+                <ServiceUsage :usage="usage" />
             </template>
             <template #invoices>
                 <section
@@ -516,8 +537,8 @@ const textLink =
             </DialogDescription>
             <p v-if="!targets.length" class="text-sm">
                 No other active dPanel server has the package
-                {{ service.package_slug }}. Make it there in dPanel, then sync
-                the packages of that server.
+                {{ service.package_slug }}. Add that server to the plan, or give
+                the plan its own limits.
             </p>
             <Form
                 v-else

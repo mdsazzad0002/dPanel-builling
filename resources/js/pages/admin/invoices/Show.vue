@@ -10,14 +10,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cycleLabels, formatDateTime, formatMoney } from '@/lib/format';
+import { show as showCustomer } from '@/routes/admin/customers';
 import { show as showDomain } from '@/routes/admin/domains';
 import { cancel, index, pdf } from '@/routes/admin/invoices';
 import { store as recordPayment } from '@/routes/admin/invoices/payments';
-import { approve, reject } from '@/routes/admin/payments';
+import { approve, refund, reject } from '@/routes/admin/payments';
+import { decide } from '@/routes/admin/refunds';
 import type { InvoiceDetails, PaymentStatus } from '@/types/billing';
+
+type RefundTo = 'credit' | 'gateway' | 'outside';
 
 defineProps<{
     invoice: InvoiceDetails;
+    customer_id: number;
     coupon: string | null;
     order_items: {
         id: number;
@@ -41,6 +46,19 @@ defineProps<{
         status: PaymentStatus;
         amount: number;
         amount_input: string;
+        refunded: number;
+        refund_input: string;
+        refund_ways: RefundTo[];
+        refunds: {
+            id: number;
+            to: RefundTo;
+            status: 'pending' | 'completed' | 'failed';
+            amount: number;
+            reason: string | null;
+            problem: string | null;
+            external_id: string | null;
+            created_at: string;
+        }[];
         currency: string;
         reference: string;
         transaction_id: string | null;
@@ -61,6 +79,11 @@ const paymentTones: Record<PaymentStatus, Tone> = {
     review: 'amber',
     completed: 'green',
     failed: 'red',
+};
+const refundLabels: Record<RefundTo, string> = {
+    gateway: 'Back through the gateway',
+    credit: 'To the credit of the customer',
+    outside: 'I have sent it myself',
 };
 const statusLabels: Record<PaymentStatus, string> = {
     pending: 'Not finished',
@@ -91,6 +114,17 @@ const statusLabels: Record<PaymentStatus, string> = {
             <template #status
                 ><InvoiceStatusBadge :invoice="invoice"
             /></template>
+            <Button variant="outline" as-child
+                ><Link :href="showCustomer(customer_id)">Customer</Link></Button
+            >
+            <Button variant="outline" as-child>
+                <a
+                    :href="pdf.url(invoice.id, { query: { print: 1 } })"
+                    target="_blank"
+                    rel="noopener"
+                    >Print</a
+                >
+            </Button>
             <Button variant="outline" as-child
                 ><a :href="pdf(invoice.id).url">Download PDF</a></Button
             >
@@ -191,6 +225,130 @@ const statusLabels: Record<PaymentStatus, string> = {
                             >
                         </p>
                         <p v-if="payment.note">{{ payment.note }}</p>
+                        <div
+                            v-for="item in payment.refunds"
+                            :key="item.id"
+                            class="space-y-2 rounded-lg bg-muted/50 p-3"
+                        >
+                            <p>
+                                {{
+                                    item.status === 'completed'
+                                        ? 'Refunded'
+                                        : item.status === 'pending'
+                                          ? 'Refund not certain'
+                                          : 'Not refunded'
+                                }}:
+                                {{
+                                    formatMoney(item.amount, payment.currency)
+                                }}, {{ refundLabels[item.to].toLowerCase() }},
+                                {{ formatDateTime(item.created_at) }}
+                            </p>
+                            <p
+                                v-for="text in [
+                                    item.reason,
+                                    item.problem,
+                                ].filter(Boolean)"
+                                :key="text ?? ''"
+                                class="wrap-anywhere text-muted-foreground"
+                            >
+                                {{ text }}
+                            </p>
+                            <div
+                                v-if="item.status === 'pending'"
+                                class="flex flex-wrap gap-2"
+                            >
+                                <Form
+                                    v-for="choice in [
+                                        { done: 1, label: 'It was refunded' },
+                                        { done: 0, label: 'It was not' },
+                                    ]"
+                                    :key="choice.done"
+                                    v-bind="decide.form(item.id)"
+                                    v-slot="{ processing }"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="done"
+                                        :value="choice.done"
+                                    />
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        variant="outline"
+                                        :disabled="processing"
+                                        >{{ choice.label }}</Button
+                                    >
+                                </Form>
+                            </div>
+                        </div>
+                        <details v-if="payment.refund_ways.length">
+                            <summary
+                                class="cursor-pointer text-muted-foreground"
+                            >
+                                Refund
+                            </summary>
+                            <Form
+                                :key="payment.refund_input"
+                                v-bind="refund.form(payment.id)"
+                                class="mt-3 grid gap-3"
+                                :options="{ preserveScroll: true }"
+                                v-slot="{ errors, processing }"
+                            >
+                                <div class="grid gap-1">
+                                    <Label :for="`refund-${payment.id}`"
+                                        >Amount ({{ payment.currency }})</Label
+                                    >
+                                    <Input
+                                        :id="`refund-${payment.id}`"
+                                        name="amount"
+                                        required
+                                        inputmode="decimal"
+                                        :default-value="payment.refund_input"
+                                    />
+                                    <InputError :message="errors.amount" />
+                                </div>
+                                <div class="grid gap-1">
+                                    <Label :for="`to-${payment.id}`"
+                                        >Where it goes</Label
+                                    >
+                                    <select
+                                        :id="`to-${payment.id}`"
+                                        name="to"
+                                        class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm shadow-xs dark:bg-input/30"
+                                    >
+                                        <option
+                                            v-for="way in payment.refund_ways"
+                                            :key="way"
+                                            :value="way"
+                                        >
+                                            {{ refundLabels[way] }}
+                                        </option>
+                                    </select>
+                                    <InputError :message="errors.to" />
+                                </div>
+                                <div class="grid gap-1">
+                                    <Label :for="`reason-${payment.id}`"
+                                        >Reason, sent to the customer</Label
+                                    >
+                                    <Input
+                                        :id="`reason-${payment.id}`"
+                                        name="reason"
+                                        maxlength="255"
+                                    />
+                                    <InputError :message="errors.reason" />
+                                </div>
+                                <p class="text-muted-foreground">
+                                    Hosting and domains on this invoice stay as
+                                    they are.
+                                </p>
+                                <Button
+                                    type="submit"
+                                    variant="outline"
+                                    :disabled="processing"
+                                    >Refund</Button
+                                >
+                            </Form>
+                        </details>
 
                         <div
                             v-if="payment.status === 'review'"

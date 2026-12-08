@@ -18,14 +18,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * The only place where a payment or an invoice changes its status. Every
- * change locks the invoice first, so two callbacks cannot both count.
+ * The only place where a payment or an invoice changes its status, except when
+ * money goes back (Refunder). Every change locks the invoice first, so two
+ * callbacks cannot both count.
  */
 class PaymentRecorder
 {
     public const MANUAL = 'manual';
 
-    public function __construct(private readonly OrderFulfiller $fulfiller) {}
+    /** Not a gateway: what the customer already has with us. */
+    public const CREDIT = 'credit';
+
+    public function __construct(private readonly OrderFulfiller $fulfiller, private readonly CreditLedger $credits) {}
 
     /** A new try at a gateway, for all that is still to be paid. */
     public function start(Invoice $invoice, string $gateway): Payment
@@ -149,6 +153,23 @@ class PaymentRecorder
         });
     }
 
+    /** As much of it as the customer has. */
+    public function payWithCredit(Invoice $invoice): void
+    {
+        DB::transaction(function () use ($invoice): void {
+            $user = $this->credits->lock($invoice->user_id);
+            $invoice = $this->locked($invoice);
+            $this->mustBePayable($invoice);
+            $amount = min($invoice->balance(), $this->credits->balance($user, $invoice->currency));
+            if ($amount < 1) {
+                throw new BillingException(__('There is no credit in this currency.'));
+            }
+            $payment = $this->newPayment($invoice, ['gateway' => self::CREDIT, 'amount' => $amount]);
+            $this->credits->change($user, $invoice->currency, -$amount, "Invoice {$invoice->number}", payment: $payment);
+            $this->complete($invoice, $payment);
+        });
+    }
+
     public function cancel(Invoice $invoice): void
     {
         DB::transaction(function () use ($invoice): void {
@@ -157,7 +178,8 @@ class PaymentRecorder
                 throw new BillingException(__('Only an unpaid invoice can be cancelled.'));
             }
             $hasMoney = $invoice->payments()->where(fn ($query) => $query
-                ->whereIn('status', [PaymentStatus::Completed, PaymentStatus::Review])
+                ->where('status', PaymentStatus::Review)
+                ->orWhere(fn ($query) => $query->where('status', PaymentStatus::Completed)->whereColumn('refunded', '<', 'amount'))
                 ->orWhere(fn ($query) => $query->where('status', PaymentStatus::Pending)->whereNotNull('transaction_id')))->exists();
             if ($hasMoney) {
                 throw new BillingException(__('There is a payment on this invoice, so it cannot be cancelled.'));

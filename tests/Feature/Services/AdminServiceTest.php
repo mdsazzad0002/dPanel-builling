@@ -5,6 +5,7 @@ namespace Tests\Feature\Services;
 use App\Enums\OrderStatus;
 use App\Enums\ServiceStatus;
 use App\Jobs\FulfilOrderItem;
+use App\Models\ActivityLog;
 use App\Models\OrderItem;
 use App\Models\Plan;
 use App\Models\Server;
@@ -157,7 +158,7 @@ class AdminServiceTest extends BillingTestCase
             ->has('invoices', 1)->where('invoices.0.id', $invoice->id)
             ->where('events.0.by', $this->admin->name)
             ->where('events.1.by', 'System')
-            ->where('can', ['suspend' => false, 'restore' => false, 'terminate' => true, 'change_plan' => false, 'change_owner' => false, 'move' => false]));
+            ->where('can', ['login' => false, 'suspend' => false, 'restore' => false, 'terminate' => true, 'change_plan' => false, 'change_owner' => false, 'move' => false]));
     }
 
     /** @return array<string, array{ServiceStatus, list<string>}> */
@@ -166,7 +167,7 @@ class AdminServiceTest extends BillingTestCase
         return [
             'pending' => [ServiceStatus::Pending, []],
             'failed' => [ServiceStatus::Failed, ['terminate']],
-            'active' => [ServiceStatus::Active, ['suspend', 'terminate', 'change_plan', 'change_owner', 'move']],
+            'active' => [ServiceStatus::Active, ['login', 'suspend', 'terminate', 'change_plan', 'change_owner', 'move']],
             'suspended' => [ServiceStatus::Suspended, ['restore', 'terminate', 'change_plan']],
             'terminated' => [ServiceStatus::Terminated, []],
         ];
@@ -178,6 +179,18 @@ class AdminServiceTest extends BillingTestCase
     {
         $this->actingAs($this->admin)->get(route('admin.services.show', $this->service(['status' => $status])))
             ->assertInertia(fn (Assert $page) => $page->where('can', fn (Collection $can) => $can->filter()->keys()->all() === $actions));
+    }
+
+    public function test_an_admin_opens_the_panel_of_a_customer(): void
+    {
+        $service = $this->service(['status' => ServiceStatus::Active]);
+        $url = $service->server?->url;
+        Http::fake([$url.'/api/whmcs/v1/sso' => Http::response(['ok' => true, 'url' => $url.'/sso/abc'])]);
+
+        $this->actingAs($this->admin)->post(route('admin.services.login', $service), [], ['X-Inertia' => 'true'])
+            ->assertStatus(409)->assertHeader('X-Inertia-Location', $url.'/sso/abc');
+        $this->assertSame(1, ActivityLog::query()->where('action', 'admin.services.login')->count());
+        $this->actingAs($this->client)->post(route('admin.services.login', $service))->assertForbidden();
     }
 
     public function test_retry_queues_only_what_did_not_work(): void

@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -94,6 +95,12 @@ class Server extends Model
         return $this->hasMany(ServerPackage::class)->orderBy('name');
     }
 
+    /** @return BelongsToMany<Plan, $this> that are sold on it */
+    public function plans(): BelongsToMany
+    {
+        return $this->belongsToMany(Plan::class);
+    }
+
     /** @return HasMany<Service, $this> */
     public function services(): HasMany
     {
@@ -104,6 +111,12 @@ class Server extends Model
     public function ipAddresses(): HasMany
     {
         return $this->hasMany(IpAddress::class)->orderBy('id');
+    }
+
+    /** @return HasMany<ServerKeptItem, $this> */
+    public function keptItems(): HasMany
+    {
+        return $this->hasMany(ServerKeptItem::class);
     }
 
     /** Customers have hosting or open orders here, or hosting is on its way to or from it. */

@@ -56,3 +56,26 @@ const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 export function countryName(code: string | null): string {
     return code ? (regionNames.of(code) ?? code) : '';
 }
+
+const loginLabels: Record<string, string> = {
+    login: 'Logged in',
+    'login.as': 'Account opened by an administrator',
+    'login.back': 'Left the account of the customer',
+    'login.failed': 'Wrong password',
+};
+
+/** `admin.services.suspend` as "Services: suspend". */
+export function actionLabel(action: string): string {
+    if (loginLabels[action]) {
+        return loginLabels[action];
+    }
+
+    const parts = action
+        .replace(/^admin\./, '')
+        .replaceAll('-', ' ')
+        .split('.');
+    const last = parts.pop() ?? '';
+    const text = parts.length ? `${parts.join(' ')}: ${last}` : last;
+
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}

@@ -30,8 +30,12 @@ trait PresentsInvoices
         ];
     }
 
+    /** A PDF file, or with ?print=1 a page that the browser prints. */
     protected function pdfResponse(Invoice $invoice, InvoicePdf $pdf): Response
     {
+        if (request()->boolean('print')) {
+            return response($pdf->html($invoice, print: true), 200, ['Cache-Control' => 'private, no-store']);
+        }
         $name = preg_replace('/[^A-Za-z0-9_-]+/', '-', $invoice->number);
 
         return response($pdf->render($invoice), 200, [

@@ -26,6 +26,9 @@ declare module '@inertiajs/core' {
             brand: Brand;
             auth: Auth;
             unpaid_invoices: number;
+            answered_tickets: number;
+            /** Only for administrators and staff. */
+            open_tickets: number | null;
             /** Only for admins. */
             staff_todo: {
                 services: number;

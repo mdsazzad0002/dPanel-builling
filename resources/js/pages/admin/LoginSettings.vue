@@ -14,6 +14,7 @@ const props = defineProps<{
     switches: {
         require_email_verification: boolean;
         require_phone_verification: boolean;
+        login_link_enabled: boolean;
         google_enabled: boolean;
         facebook_enabled: boolean;
     };
@@ -94,6 +95,32 @@ const submit = () =>
     <Head title="Login & verification" />
 
     <form class="space-y-6" @submit.prevent="submit">
+        <FormSection
+            title="Link by email"
+            description="Another way in, next to the password. Not for administrators and staff."
+        >
+            <label class="flex items-start gap-3 text-sm">
+                <input
+                    v-model="form.login_link_enabled"
+                    type="checkbox"
+                    class="mt-0.5 size-4 shrink-0 accent-primary"
+                />
+                <span>
+                    Customers can log in with a link that we email them
+                    <span class="block text-muted-foreground">
+                        It works once, for 15 minutes. Two-factor authentication
+                        is still asked.
+                    </span>
+                    <span
+                        v-if="!mailIsReal"
+                        class="block text-amber-700 dark:text-amber-400"
+                    >
+                        Mail is not set up on this server (MAIL_MAILER), so the
+                        links would not arrive.
+                    </span>
+                </span>
+            </label>
+        </FormSection>
         <FormSection
             title="Verification"
             description="Also for existing customers, the next time they open their account. Administrators are never asked."

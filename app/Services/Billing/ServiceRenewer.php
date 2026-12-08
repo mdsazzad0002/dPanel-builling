@@ -29,7 +29,7 @@ class ServiceRenewer
                 return null;
             }
             $until = $due->addMonthsNoOverflow($service->cycle->months());
-            $quote = Quote::of($service->amount, $service->currency);
+            $quote = Quote::of($service->amount, $service->currency, $user->profile?->country);
 
             $order = $user->orders()->create(['status' => OrderStatus::Pending, 'currency' => $service->currency, 'total' => $quote->total]);
             $order->items()->create([

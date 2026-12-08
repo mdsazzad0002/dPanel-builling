@@ -47,6 +47,10 @@ final class EmailTemplates
                 'Your payment for invoice {invoice_number} was not accepted',
                 "We could not confirm your payment, so the invoice is still open.\n\n{reason}"),
 
+            'payment_refunded' => self::make('Invoices', 'Payment refunded', self::INVOICE + ['amount' => 'Amount refunded', 'where' => 'Where it went', 'reason' => 'Why, from the staff'],
+                'Refund for invoice {invoice_number}',
+                "Hello {name},\n\nWe refunded {amount} of invoice {invoice_number}.\n\n{where}\n\nReason: {reason}"),
+
             'service_ready' => self::make('Hosting', 'Hosting ready', self::SERVICE,
                 'Your hosting {plan} is ready',
                 'You can open the control panel from your account, without another password.'),
@@ -94,6 +98,13 @@ final class EmailTemplates
             'domain_code_shown' => self::make('Domains', 'Transfer code opened', self::DOMAIN,
                 'The transfer code of {domain} was opened',
                 "With this code the domain can be moved to another registrar.\n\n".self::WARNING),
+
+            'login_link' => self::make('Account', 'Link to log in', ['minutes' => 'Minutes that the link works'],
+                'Your link to log in to {company}',
+                "Hello {name},\n\nThis link logs you in. It works once, for {minutes} minutes.\n\nIf you did not ask for it, ignore this email."),
+            'ticket_answered' => self::make('Support', 'Ticket answered', ['ticket_number' => 'Ticket number', 'subject' => 'Subject of the ticket'],
+                'Answer to your ticket #{ticket_number}',
+                "Hello {name},\n\nWe have answered your ticket \"{subject}\".\n\nOpen it to read the answer or to reply."),
         ];
     }
 

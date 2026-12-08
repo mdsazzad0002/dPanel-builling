@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ActivityLog;
 use App\Models\ServerCheck;
 use Illuminate\Support\Facades\Schedule;
 
@@ -12,7 +13,7 @@ Schedule::command('billing:sync-domains')->everySixHours()->withoutOverlapping(6
 // Every step happens once, so running it often only makes it punctual.
 Schedule::command('billing:purge-vps')->dailyAt('04:30')->withoutOverlapping(60);
 Schedule::command('billing:automate')->hourly()->withoutOverlapping(60);
-Schedule::command('model:prune', ['--model' => [ServerCheck::class]])->daily();
+Schedule::command('model:prune', ['--model' => [ServerCheck::class, ActivityLog::class]])->daily();
 
 // One cron entry is enough: it also works through the queue.
 Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->everyMinute()->withoutOverlapping(5)->runInBackground();

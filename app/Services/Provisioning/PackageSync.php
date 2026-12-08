@@ -2,19 +2,64 @@
 
 namespace App\Services\Provisioning;
 
+use App\Enums\ServerType;
+use App\Models\Plan;
 use App\Models\Server;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
-/** Copies a server's package list here. Packages it no longer has are removed. */
+/**
+ * Our own packages go to the server; then the server's list is copied here.
+ * Packages it no longer has are removed.
+ */
 class PackageSync
 {
+    /**
+     * Sends the limits of a plan to its servers and to those that still host it.
+     *
+     * @return list<string> what went wrong, one a server
+     */
+    public function send(Plan $plan): array
+    {
+        if ($plan->own_limits === null) {
+            return [];
+        }
+        $errors = [];
+        foreach (Server::query()->where('is_active', true)->where('type', ServerType::Dpanel)->where(fn (Builder $query) => $query
+            ->whereHas('plans', fn (Builder $query) => $query->whereKey($plan->id))
+            ->orWhereHas('packages', fn (Builder $query) => $query->where('slug', $plan->package_slug)))->get() as $server) {
+            try {
+                $this->put($server, $plan, $plan->own_limits);
+            } catch (ProvisioningException $e) {
+                $errors[] = "{$server->name}: {$e->getMessage()}";
+            }
+        }
+
+        return $errors;
+    }
+
+    /** @param array<string, int|bool> $limits */
+    private function put(Server $server, Plan $plan, array $limits): void
+    {
+        (new DpanelClient($server))->savePlan($plan->package_slug, $plan->name, $limits, $plan->access);
+        $server->packages()->updateOrCreate(['slug' => $plan->package_slug], ['name' => $plan->name, ...Arr::only($limits, ['storage_mb', 'websites', 'databases', 'mailboxes', 'bandwidth_gb'])]);
+    }
+
     /** @return int how many packages the server has */
     public function sync(Server $server): int
     {
         if ($server->isProxmox()) {
             throw new ProxmoxException('VPS packages are made on the server page, not synced.', 422, true);
         }
+        $plans = Plan::query()->whereNotNull('own_limits')->where(fn (Builder $query) => $query
+            ->whereHas('servers', fn (Builder $query) => $query->whereKey($server->id))
+            ->orWhereIn('package_slug', $server->packages()->select('slug')))->get();
+        foreach ($plans as $plan) {
+            $this->put($server, $plan, $plan->own_limits ?? []);
+        }
+
         $answer = (new DpanelClient($server))->plans();
         $validator = Validator::make($answer, [
             'plans' => ['present', 'array', 'list'],

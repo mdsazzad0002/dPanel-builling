@@ -22,6 +22,8 @@ export type SocialProvider = {
 
 export type Auth = {
     user: User;
+    /** An administrator looks at the account of this customer. */
+    is_impersonated: boolean;
 };
 
 /* @chisel-2fa */

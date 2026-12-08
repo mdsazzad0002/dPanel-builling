@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    ChartNoAxesColumn,
     Globe,
     HardDrive,
     House,
+    LifeBuoy,
     LayoutGrid,
     Package,
     ReceiptText,
@@ -26,17 +28,22 @@ import {
 } from '@/components/ui/sidebar';
 import { settingPages } from '@/lib/settingPages';
 import { dashboard, home } from '@/routes';
+import { index as activity } from '@/routes/admin/activity';
 import { index as coupons } from '@/routes/admin/coupons';
+import { index as customers } from '@/routes/admin/customers';
 import { index as adminDomains } from '@/routes/admin/domains';
 import { index as adminInvoices } from '@/routes/admin/invoices';
 import { index as plans } from '@/routes/admin/plans';
+import { show as income } from '@/routes/admin/reports';
 import { index as servers } from '@/routes/admin/servers';
 import { index as adminServices } from '@/routes/admin/services';
+import { index as adminTickets } from '@/routes/admin/tickets';
 import { index as tlds } from '@/routes/admin/tlds';
 import { index as transfers } from '@/routes/admin/transfers';
 import { index as domains, search as findDomain } from '@/routes/domains';
 import { index as invoices } from '@/routes/invoices';
 import { index as services } from '@/routes/services';
+import { create as openTicket, index as tickets } from '@/routes/tickets';
 import type { NavItem, NavSection } from '@/types';
 
 const start: NavItem = {
@@ -47,11 +54,19 @@ const start: NavItem = {
 
 const page = usePage();
 
+const staffTickets = computed<NavSection['items'][number]>(() => ({
+    title: 'All tickets',
+    href: adminTickets(),
+    count: page.props.open_tickets ?? undefined,
+    countOf: 'wait for an answer',
+}));
+
 const adminSections = computed<NavSection[]>(() => [
     {
         title: 'Customers',
         icon: Users,
         items: [
+            { title: 'All customers', href: customers() },
             {
                 title: 'All hosting',
                 href: adminServices(),
@@ -73,6 +88,11 @@ const adminSections = computed<NavSection[]>(() => [
         ],
     },
     {
+        title: 'Support',
+        icon: LifeBuoy,
+        items: [staffTickets.value],
+    },
+    {
         title: 'Products',
         icon: Package,
         items: [
@@ -92,6 +112,14 @@ const adminSections = computed<NavSection[]>(() => [
                 count: page.props.staff_todo?.transfers,
                 countOf: 'need attention',
             },
+        ],
+    },
+    {
+        title: 'Reports',
+        icon: ChartNoAxesColumn,
+        items: [
+            { title: 'Income', href: income() },
+            { title: 'Activity', href: activity() },
         ],
     },
     {
@@ -146,13 +174,38 @@ const customerSections = computed<NavSection[]>(() => [
             },
         ],
     },
+    {
+        title: 'Support',
+        icon: LifeBuoy,
+        items: [
+            {
+                title: 'My tickets',
+                href: tickets(),
+                count: page.props.answered_tickets,
+                countOf: 'answered',
+            },
+            { title: 'Open a ticket', href: openTicket() },
+        ],
+    },
 ]);
 
-const sections = computed(() =>
-    page.props.auth.user?.role === 'admin'
-        ? adminSections.value
-        : customerSections.value,
-);
+const sections = computed(() => {
+    switch (page.props.auth.user?.role) {
+        case 'admin':
+            return adminSections.value;
+        case 'staff':
+            return [
+                {
+                    title: 'Customers',
+                    icon: Users,
+                    items: [staffTickets.value],
+                },
+                ...customerSections.value,
+            ];
+        default:
+            return customerSections.value;
+    }
+});
 </script>
 
 <template>

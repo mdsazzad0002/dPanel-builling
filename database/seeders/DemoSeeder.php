@@ -382,7 +382,7 @@ class DemoSeeder extends Seeder
 
     private function order(User $user, Currency $currency, int $amount, int $daysAgo, OrderStatus $status = OrderStatus::Pending): Order
     {
-        return $this->daysAgo($daysAgo, fn () => $user->orders()->create(['status' => $status, 'currency' => $currency, 'total' => Quote::of($amount, $currency)->total]));
+        return $this->daysAgo($daysAgo, fn () => $user->orders()->create(['status' => $status, 'currency' => $currency, 'total' => Quote::of($amount, $currency, $user->profile?->country)->total]));
     }
 
     /** With its payment when the order is paid. */
@@ -390,7 +390,7 @@ class DemoSeeder extends Seeder
     {
         return $this->daysAgo($daysAgo, function () use ($user, $order, $description, $amount): Invoice {
             $isPaid = $order->status === OrderStatus::Paid;
-            $quote = Quote::of($amount, $order->currency);
+            $quote = Quote::of($amount, $order->currency, $user->profile?->country);
             $invoice = $user->invoices()->create([
                 'order_id' => $order->id, 'status' => $isPaid ? InvoiceStatus::Paid : InvoiceStatus::Unpaid, 'currency' => $order->currency,
                 'subtotal' => $quote->subtotal, 'tax_name' => $quote->taxName, 'tax_rate' => $quote->taxRate, 'tax' => $quote->tax, 'total' => $quote->total,

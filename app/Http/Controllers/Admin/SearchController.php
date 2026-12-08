@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Domain;
 use App\Models\Invoice;
 use App\Models\Service;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,7 +32,10 @@ class SearchController extends Controller
         $invoices = Invoice::query()->with('user')->latest('id')->limit(self::EACH);
         $this->searchWithCustomer($invoices, ['number'], $search);
 
+        $customers = User::query()->whereAny(['name', 'email'], 'like', $this->like($search))->latest('id')->limit(self::EACH);
+
         return response()->json([
+            ...$customers->get()->map(fn (User $user) => ['type' => 'customer', 'title' => $user->name, 'detail' => $user->email, 'url' => route('admin.customers.show', $user, false)]),
             ...$services->get()->map(fn (Service $service) => $this->result('service', $service->plan_name, $service)),
             ...$domains->get()->map(fn (Domain $domain) => $this->result('domain', $domain->name, $domain)),
             ...$invoices->get()->map(fn (Invoice $invoice) => $this->result('invoice', $invoice->number, $invoice)),

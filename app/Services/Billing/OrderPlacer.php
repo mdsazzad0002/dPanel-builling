@@ -27,7 +27,7 @@ class OrderPlacer
             User::query()->lockForUpdate()->findOrFail($user->id);
             $coupon = $couponCode === null ? null : $this->coupon($couponCode, $user, $price);
 
-            $quote = Quote::for($price, $coupon);
+            $quote = Quote::for($price, $details['country'] ?? null, $coupon);
             if ($quote->total !== $expectedTotal) {
                 throw new BillingException(__('The price has changed. Check the new total and order again.'));
             }

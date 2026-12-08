@@ -11,6 +11,8 @@ const props = defineProps<{
     errors: Record<string, string | undefined>;
 }>();
 
+const emit = defineEmits<{ country: [code: string] }>();
+
 const sortedCountries = computed(() =>
     props.countries
         .map((code) => ({ code, name: countryName(code) }))
@@ -61,6 +63,9 @@ const fields = [
                 name="country"
                 required
                 autocomplete="country"
+                @change="
+                    emit('country', ($event.target as HTMLSelectElement).value)
+                "
                 class="h-9 w-full rounded-2xl border border-input bg-card px-3 text-sm shadow-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30"
             >
                 <option value="">Choose a country</option>

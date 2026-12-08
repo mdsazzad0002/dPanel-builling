@@ -74,6 +74,7 @@ class ServiceController extends Controller
             'vps_state' => $service->isVps() && $service->status === ServiceStatus::Active && $service->vm_id !== null
                 ? Inertia::defer(fn () => $this->vpsState($service, $manager))
                 : null,
+            'usage' => $this->usageOf($service),
             'renewal' => $this->renewal($request, $manager->openRenewal($service)),
             'is_suspended_for_payment' => $service->status === ServiceStatus::Suspended && $service->suspended_for_invoice_id !== null,
             'open_upgrade' => $canChange ? $this->openUpgrade($request, $manager->openUpgrade($service)) : null,

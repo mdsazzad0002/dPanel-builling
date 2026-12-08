@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import FormSection from '@/components/admin/FormSection.vue';
 import SettingCard from '@/components/admin/SettingCard.vue';
 import StatusPill from '@/components/StatusPill.vue';
@@ -7,9 +8,14 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { countryName } from '@/lib/format';
+import {
+    destroy as removeTax,
+    store as saveTax,
+} from '@/routes/admin/tax-rates';
 import { edit, gateway as saveGateway, update } from '@/routes/admin/billing';
 
-defineProps<{
+const props = defineProps<{
     settings: {
         company_address: string | null;
         company_tax_number: string | null;
@@ -18,6 +24,9 @@ defineProps<{
         tax_name: string | null;
         tax_rate: string;
     };
+    /** For customers in these countries, instead of the one above. */
+    tax_rates: { country: string; name: string | null; rate: string }[];
+    countries: string[];
     gateways: {
         key: string;
         name: string;
@@ -40,6 +49,12 @@ defineProps<{
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Settings', href: edit() }] },
 });
+
+const sortedCountries = computed(() =>
+    props.countries
+        .map((code) => ({ code, name: countryName(code) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+);
 
 const area =
     'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 dark:bg-input/30';
@@ -129,7 +144,8 @@ const area =
                             :default-value="settings.tax_rate"
                         />
                         <p class="text-sm text-muted-foreground">
-                            Added to the prices of every customer. 0 is no tax.
+                            Added to the prices. 0 is no tax. A country can have
+                            its own tax, below.
                         </p>
                         <InputError :message="errors.tax_rate" />
                     </div>
@@ -139,6 +155,86 @@ const area =
                 </div>
             </FormSection>
         </Form>
+        <FormSection
+            title="Tax by country"
+            description="For customers with a billing address there. All others pay the tax above. Ask your accountant what you have to charge."
+        >
+            <ul v-if="tax_rates.length" class="divide-y rounded-xl border">
+                <li
+                    v-for="tax in tax_rates"
+                    :key="tax.country"
+                    class="flex items-center justify-between gap-4 px-4 py-2 text-sm"
+                >
+                    <span
+                        >{{ countryName(tax.country) }}:
+                        {{ tax.name ?? settings.tax_name ?? 'Tax' }}
+                        {{ Number(tax.rate) }}%</span
+                    >
+                    <Form
+                        v-bind="removeTax.form(tax.country)"
+                        :options="{ preserveScroll: true }"
+                        v-slot="{ processing }"
+                        ><Button
+                            type="submit"
+                            size="sm"
+                            variant="ghost"
+                            :disabled="processing"
+                            :aria-label="`Remove the tax of ${countryName(tax.country)}`"
+                            >Remove</Button
+                        ></Form
+                    >
+                </li>
+            </ul>
+            <Form
+                v-bind="saveTax.form()"
+                class="grid items-start gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                reset-on-success
+                :options="{ preserveScroll: true }"
+                v-slot="{ errors, processing }"
+            >
+                <div class="grid gap-2">
+                    <Label for="tax-country">Country</Label>
+                    <select
+                        id="tax-country"
+                        name="country"
+                        required
+                        :class="area"
+                    >
+                        <option value="">Choose a country</option>
+                        <option
+                            v-for="item in sortedCountries"
+                            :key="item.code"
+                            :value="item.code"
+                        >
+                            {{ item.name }}
+                        </option>
+                    </select>
+                    <InputError :message="errors.country" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="tax-name">Name (optional)</Label>
+                    <Input id="tax-name" name="name" maxlength="30" />
+                    <InputError :message="errors.name" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="tax-percent">Percent</Label>
+                    <Input
+                        id="tax-percent"
+                        name="rate"
+                        required
+                        inputmode="decimal"
+                    />
+                    <InputError :message="errors.rate" />
+                </div>
+                <Button
+                    type="submit"
+                    variant="outline"
+                    class="sm:mt-5.5"
+                    :disabled="processing"
+                    >Save</Button
+                >
+            </Form>
+        </FormSection>
         <FormSection
             title="Ways to pay"
             description="Customers see the ones that take the currency of their invoice."

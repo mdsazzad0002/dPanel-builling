@@ -11,9 +11,11 @@ use App\Models\DomainOrder;
 use App\Models\Invoice;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Services\Billing\BillingException;
 use App\Services\Billing\InvoicePdf;
 use App\Services\Billing\PaymentRecorder;
+use App\Services\Billing\Refunder;
 use App\Services\Domains\RegistrarManager;
 use App\Services\Payments\GatewayManager;
 use App\Support\Money;
@@ -29,7 +31,7 @@ class InvoiceController extends Controller
 {
     use PresentsInvoices, ReadsListQuery;
 
-    private const FILTERS = ['review', 'unpaid', 'overdue', 'paid', 'cancelled'];
+    private const FILTERS = ['review', 'unpaid', 'overdue', 'paid', 'refunded', 'cancelled'];
 
     public function index(Request $request): Response
     {
@@ -56,13 +58,14 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function show(Invoice $invoice, GatewayManager $gateways, RegistrarManager $registrars): Response
+    public function show(Invoice $invoice, GatewayManager $gateways, RegistrarManager $registrars, Refunder $refunder): Response
     {
-        $invoice->load(['items', 'order.items.server', 'order.domainOrders', 'payments']);
-        $names = array_map(fn ($gateway) => $gateway->name(), $gateways->all());
+        $invoice->load(['items', 'order.items.server', 'order.domainOrders', 'payments.refunds']);
+        $names = array_map(fn ($gateway) => $gateway->name(), $gateways->all()) + [PaymentRecorder::CREDIT => 'Account credit'];
 
         return Inertia::render('admin/invoices/Show', [
             'invoice' => $this->invoiceDetails($invoice),
+            'customer_id' => $invoice->user_id,
             'coupon' => $invoice->order?->coupon_code,
             'order_items' => $invoice->order?->items->map(fn (OrderItem $item) => [
                 ...$item->only(['id', 'plan_name', 'package_slug', 'cycle']), 'server' => $item->server?->name,
@@ -73,8 +76,13 @@ class InvoiceController extends Controller
                 'registrar' => ($registrars->all()[$item->registrar] ?? null)?->name() ?? $item->registrar,
             ]) ?? [],
             'payments' => $invoice->payments->sortByDesc('id')->values()->map(fn (Payment $payment) => [
-                ...$payment->only(['id', 'gateway', 'status', 'amount', 'currency', 'reference', 'transaction_id', 'customer_reference', 'note']),
+                ...$payment->only(['id', 'gateway', 'status', 'amount', 'refunded', 'currency', 'reference', 'transaction_id', 'customer_reference', 'note']),
                 'gateway_name' => $names[$payment->gateway] ?? $payment->gateway,
+                'refund_ways' => $refunder->ways($payment),
+                'refund_input' => Money::toDecimal($payment->amount - $payment->refunded),
+                'refunds' => $payment->refunds->map(fn (Refund $refund) => [
+                    ...$refund->only(['id', 'to', 'status', 'amount', 'reason', 'problem', 'external_id']), 'created_at' => $refund->created_at->toIso8601String(),
+                ]),
                 'amount_input' => Money::toDecimal($payment->amount),
                 'created_at' => $payment->created_at->toIso8601String(),
             ]),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ImpersonationBar from '@/components/ImpersonationBar.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     ArrowRight,
@@ -62,6 +63,7 @@ const domainLinks = [
 
 <template>
     <div class="flex min-h-svh flex-col bg-background text-foreground">
+        <ImpersonationBar />
         <!-- Contact strip: only when the company filled it in. -->
         <div
             v-if="hasSupport"

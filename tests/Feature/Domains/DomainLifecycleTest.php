@@ -68,7 +68,7 @@ class DomainLifecycleTest extends DomainTestCase
     {
         $parsed = DomainName::full($name, Tld::query()->with('prices')->get()) ?? throw new RuntimeException("{$name} is not for sale.");
         $action = $code === null ? DomainAction::Register : DomainAction::Transfer;
-        $total ??= $parsed->tld === null ? 0 : (int) $this->orders->quote($parsed->tld, $action, $years, $currency)?->total;
+        $total ??= $parsed->tld === null ? 0 : (int) $this->orders->quote($parsed->tld, $action, $years, $currency, null)?->total;
 
         return $this->orders->order($user ?? $this->client, $parsed, $years, $currency, self::NAMESERVERS, $code, $this->details(), $total);
     }

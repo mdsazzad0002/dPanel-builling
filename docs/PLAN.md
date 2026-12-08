@@ -37,9 +37,22 @@ Transfer (7 ডিসেম্বর 2026), শুধু admin-এর জন্�
 
 এগুলোও শুধু নকল dPanel দিয়ে test করা।
 
-Phase 3-এ যা নেই: billing থেকে refund ও customer credit (এখন gateway-র নিজের panel
-থেকে করতে হবে), দেশ ধরে আলাদা tax (এখন সবার জন্য একটাই হার), এবং PDF-এ বাংলা লেখা
-(PDF-এর font-এ বাংলা অক্ষর নেই)।
+Phase 7 (8 ডিসেম্বর 2026), LICENSE ও product-এর নাম বাদে code হয়েছে:
+
+- **Support:** ticket, এবং `staff` role, যে শুধু ticket দেখে ও উত্তর দেয়।
+- **Login:** admin এক click-এ customer-এর account বা তার dPanel-এ ঢুকতে পারে, সব
+  Activity-তে লেখা থাকে। Email-এ পাঠানো এক বারের login link আছে, শুরুতে বন্ধ। Customer-এর
+  জন্য API token নেই।
+- **Refund ও credit:** gateway-তে, credit-এ বা বাইরে হাতে। Renewal invoice আগে credit
+  থেকে টাকা নেয়। SSLCommerz-এ refund শুধু BDT-তে, আর ওদের কাছে server-এর IP অনুমোদন লাগে।
+- **Tax:** দেশ ধরে আলাদা হার। **Report:** মাস ও currency ধরে আয়, tax, CSV।
+- **Plan-এর সীমা billing থেকে:** storage, website, CPU, email ইত্যাদি plan-এ লিখলে billing
+  নিজে dPanel-এ package বানায় ও বদলায় (`POST /api/whmcs/v1/plans/save`, slug `billing_…`)।
+  dPanel শুধু দেখায়, বদলাতে দেয় না। আগের dPanel package দিয়েও বিক্রি চলে।
+- **বাংলা invoice:** PDF-এর library যুক্তাক্ষর বসাতে পারে না, তাই invoice-এ Print আছে।
+- **Installer:** `php artisan billing:install`, নিয়ম [README](../README.md)-তে।
+
+Refund ও plan-এর সীমা পাঠানোও শুধু নকল উত্তর দিয়ে test করা।
 
 ## 1. কী কী থাকবে
 
@@ -61,7 +74,7 @@ Phase 3-এ যা নেই: billing থেকে refund ও customer credit (�
 | DNS editor          | Customer billing থেকেই নিজের domain-এর record যোগ, বদল ও delete করবে |
 | Multi-server health | সব dPanel server-এর অবস্থা এক পাতায়, সমস্যা হলে alert                      |
 | Server বাছাই          | নতুন order সুস্থ ও জায়গা আছে এমন server-এ যাবে                             |
-| Package sync        | dPanel-এর package তালিকা billing-এ আনা                                  |
+| Package sync        | Plan-এর সীমা dPanel-এ পাঠানো, আর dPanel-এর package তালিকা billing-এ আনা    |
 | Custom branding     | নাম, logo, রং, email ও invoice-এর চেহারা settings থেকে বদলানো            |
 | স্থানীয় payment       | বাংলাদেশি gateway ও manual payment                                     |
 

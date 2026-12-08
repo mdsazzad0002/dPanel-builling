@@ -1,4 +1,4 @@
-export type InvoiceStatus = 'unpaid' | 'paid' | 'cancelled';
+export type InvoiceStatus = 'unpaid' | 'paid' | 'refunded' | 'cancelled';
 export type PaymentStatus = 'pending' | 'review' | 'completed' | 'failed';
 
 export type InvoiceRow = {
